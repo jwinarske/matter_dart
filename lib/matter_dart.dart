@@ -17,3 +17,5 @@ export 'src/tlv.dart';
 export 'src/clusters/on_off.dart';
 export 'src/clusters/level_control.dart';
 export 'src/clusters/basic_information.dart';
+export 'src/clusters/groups.dart';
+export 'src/matter_group.dart';

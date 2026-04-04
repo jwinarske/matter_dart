@@ -5,15 +5,18 @@ import 'dart:typed_data';
 
 import 'commissioning.dart';
 import 'matter_attribute.dart';
+import 'matter_client.dart';
 import 'matter_endpoint.dart';
+import 'matter_group.dart';
 import 'subscription.dart';
 
 /// A commissioned Matter device.
 class MatterNode {
   final Object _clientHandle;
+  final MatterBridgeAbi? _bridge;
   final MatterNodeInfo info;
 
-  MatterNode(this._clientHandle, this.info);
+  MatterNode(this._clientHandle, this.info, [this._bridge]);
 
   int get nodeId => info.nodeId;
 
@@ -74,5 +77,15 @@ class MatterNode {
   }) async {
     throw UnimplementedError(
         'subscribeEvent requires native bridge connection');
+  }
+
+  /// Access the Groups cluster on a specific endpoint.
+  /// Use this to add/remove the node from groups (unicast setup).
+  MatterNodeGroups groups(int endpointId) {
+    if (_bridge == null) {
+      throw UnimplementedError(
+          'groups requires bridge — use MatterClient.createWithMock()');
+    }
+    return MatterNodeGroups(_clientHandle, _bridge!, nodeId, endpointId);
   }
 }

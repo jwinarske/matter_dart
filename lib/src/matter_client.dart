@@ -7,6 +7,7 @@ import 'commissioning.dart';
 import 'exceptions.dart';
 import 'ffi/codec.dart';
 import 'ffi/types.dart';
+import 'matter_group.dart';
 import 'matter_node.dart';
 
 /// Abstract interface for the bridge ABI, enabling mock injection.
@@ -155,6 +156,36 @@ class MatterClient {
   MatterNode node(int nodeId) =>
       _nodes[nodeId] ?? (throw MatterNodeNotFoundException(nodeId));
 
+  // ── Group access ────────────────────────────────────────────────────────
+
+  /// Access a group for multicast operations.
+  /// The group must be configured on all target devices before commands
+  /// will be accepted — use [MatterNode.groups] to add devices to the group,
+  /// and [writeGroupKey] to install shared keys.
+  MatterGroup group({required int groupId}) =>
+      MatterGroup(_handle, _bridge, groupId);
+
+  /// Install a group key set on a node (GroupKeyManagement cluster).
+  Future<void> writeGroupKey({
+    required int nodeId,
+    required int endpoint,
+    required GroupKeySet keySet,
+  }) async {
+    final json = GlazeCodec.encode(keySet.toWire());
+    _bridge.groupKeySetWrite(_handle, nodeId, endpoint, json, 0);
+  }
+
+  /// Write the group key map (group_id → key_set_id) on a node.
+  Future<void> writeGroupKeyMap({
+    required int nodeId,
+    required int endpoint,
+    required List<GroupKeyMapEntry> entries,
+  }) async {
+    final json = GlazeCodec.encode(
+        {'entries': entries.map((e) => e.toWire()).toList()});
+    _bridge.groupKeyMapWrite(_handle, nodeId, endpoint, json, 0);
+  }
+
   Future<void> close() async {
     _bridge.controllerDestroy(_handle);
     await _nodeAddedCtrl.close();
@@ -167,7 +198,7 @@ class MatterClient {
   MatterNode _upsertNode(MatterNodeInfo info) {
     // For mock testing, _clientHandle is the mock's handle object.
     // In production, this will be a Pointer<Void>.
-    final node = MatterNode(_handle as dynamic, info);
+    final node = MatterNode(_handle, info, _bridge);
     _nodes[info.nodeId] = node;
     _nodeAddedCtrl.add(node);
     return node;
