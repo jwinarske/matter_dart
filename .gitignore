@@ -1,0 +1,9 @@
+.dart_tool/
+build/
+coverage/
+pubspec.lock
+third_party/
+*.so
+*.dylib
+*.a
+*.o

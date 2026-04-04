@@ -1,0 +1,33 @@
+coverage:
+  status:
+    project:
+      default:
+        target: 88%
+        threshold: 2%
+    patch:
+      default:
+        target: 80%
+        threshold: 5%
+
+comment:
+  layout: "header, diff, flags, files"
+  behavior: default
+  require_changes: true
+
+flags:
+  dart:
+    paths:
+      - lib/
+    carryforward: true
+  cpp:
+    paths:
+      - src/
+    carryforward: true
+
+ignore:
+  - "lib/src/ffi/bindings.dart"
+  - "lib/src/internal/library_loader.dart"
+  - "hooks/"
+  - "example/"
+  - "test/"
+  - "src/dart_api_dl.c"

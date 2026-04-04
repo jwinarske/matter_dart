@@ -1,0 +1,9 @@
+src/
+third_party/
+build/
+coverage/
+.dart_tool/
+*.so
+*.dylib
+*.a
+*.o
