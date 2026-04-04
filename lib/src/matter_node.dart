@@ -1,19 +1,16 @@
 // matter_node.dart — A commissioned Matter device in the fabric.
 
 import 'dart:async';
-import 'dart:ffi';
-import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'commissioning.dart';
-import 'ffi/codec.dart';
-import 'ffi/types.dart';
 import 'matter_attribute.dart';
 import 'matter_endpoint.dart';
+import 'subscription.dart';
 
 /// A commissioned Matter device.
 class MatterNode {
-  final Pointer<Void> _clientHandle;
+  final Object _clientHandle;
   final MatterNodeInfo info;
 
   MatterNode(this._clientHandle, this.info);
@@ -22,7 +19,7 @@ class MatterNode {
 
   /// Access a specific endpoint on this node.
   MatterEndpoint endpoint(int endpointId) =>
-      MatterEndpoint(_clientHandle, nodeId, endpointId);
+      MatterEndpoint(_clientHandle as dynamic, nodeId, endpointId);
 
   /// Read any attribute as raw TLV bytes.
   Future<AttributeReport> readAttribute({
@@ -30,8 +27,9 @@ class MatterNode {
     required int clusterId,
     required int attributeId,
   }) async {
-    // Full implementation in PR 5
-    throw UnimplementedError('readAttribute not yet implemented');
+    // Requires native bridge connection
+    throw UnimplementedError(
+        'readAttribute requires native bridge connection');
   }
 
   /// Read all attributes on an endpoint/cluster (wildcard read).
@@ -39,8 +37,8 @@ class MatterNode {
     required int endpointId,
     required int clusterId,
   }) async {
-    // Full implementation in PR 5
-    throw UnimplementedError('readAttributeAll not yet implemented');
+    throw UnimplementedError(
+        'readAttributeAll requires native bridge connection');
   }
 
   /// Write an attribute value.
@@ -50,7 +48,31 @@ class MatterNode {
     required int attributeId,
     required Object value,
   }) async {
-    // Full implementation in PR 5
-    throw UnimplementedError('writeAttribute not yet implemented');
+    throw UnimplementedError(
+        'writeAttribute requires native bridge connection');
+  }
+
+  /// Subscribe to attribute change reports.
+  Future<MatterSubscription> subscribeAttribute({
+    required int endpointId,
+    required int clusterId,
+    required int attributeId,
+    int minIntervalSeconds = 0,
+    int maxIntervalSeconds = 60,
+  }) async {
+    throw UnimplementedError(
+        'subscribeAttribute requires native bridge connection');
+  }
+
+  /// Subscribe to event reports.
+  Future<MatterEventSubscription> subscribeEvent({
+    required int endpointId,
+    required int clusterId,
+    required int eventId,
+    int minIntervalSeconds = 0,
+    int maxIntervalSeconds = 60,
+  }) async {
+    throw UnimplementedError(
+        'subscribeEvent requires native bridge connection');
   }
 }

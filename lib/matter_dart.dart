@@ -12,3 +12,8 @@ export 'src/matter_attribute.dart';
 export 'src/commissioning.dart';
 export 'src/exceptions.dart';
 export 'src/ffi/types.dart';
+export 'src/subscription.dart';
+export 'src/tlv.dart';
+export 'src/clusters/on_off.dart';
+export 'src/clusters/level_control.dart';
+export 'src/clusters/basic_information.dart';

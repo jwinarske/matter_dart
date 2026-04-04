@@ -1,0 +1,35 @@
+// Commission a Matter device and print its basic information.
+// Usage: dart run example/commission_device.dart <setup_payload> [<node_id>]
+
+import 'package:matter_dart/matter_dart.dart';
+
+Future<void> main(List<String> args) async {
+  if (args.isEmpty) {
+    print('Usage: dart run example/commission_device.dart <qr_or_manual_code>');
+    print('  QR code example:  MT:-24J0AFN00KA0648G00');
+    print('  Manual code:      34970112332');
+    return;
+  }
+
+  final client = await MatterClient.create(storagePath: '/tmp/matter_dart');
+
+  print('Commissioning...');
+  final node = await client.commission(
+    nodeId:       0x1234,
+    setupPayload: args[0],
+    onStage: (s) => print('  Stage: ${s.stageName}'),
+  );
+
+  print('\nCommissioned node 0x${node.nodeId.toRadixString(16)}');
+
+  // Read basic information
+  final vendorName = await node.endpoint(0)
+      .readAttribute(clusterId: 0x0028, attributeId: 0x0001);  // VendorName
+  final productName = await node.endpoint(0)
+      .readAttribute(clusterId: 0x0028, attributeId: 0x0003);  // ProductName
+
+  print('Vendor:  ${vendorName.value}');
+  print('Product: ${productName.value}');
+
+  await client.close();
+}

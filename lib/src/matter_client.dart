@@ -70,6 +70,22 @@ class MatterClient {
     _eventsController.stream.listen(_onEvent);
   }
 
+  /// Create a controller. [storagePath] persists fabric state and
+  /// operational credentials between sessions.
+  ///
+  /// This requires the native bridge library (libmatter_bridge.so) to be
+  /// available. For testing, use [createWithMock] instead.
+  static Future<MatterClient> create({
+    required String storagePath,
+  }) async {
+    // In production, this would load the native library and call
+    // MatterBindings.controllerCreate. For now, this throws because
+    // the native library is not yet available without a built SDK.
+    throw const MatterInitException(
+        'Native bridge not available. Build the Matter SDK first, '
+        'or use MatterClient.createWithMock() for testing.');
+  }
+
   /// Create a controller backed by a mock bridge (for testing).
   static Future<MatterClient> createWithMock(
     MatterBridgeAbi mock, {
