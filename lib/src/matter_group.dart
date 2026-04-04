@@ -12,6 +12,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'clusters/color_control.dart';
+import 'clusters/door_lock.dart';
+import 'clusters/thermostat.dart';
+import 'clusters/window_covering.dart';
 import 'exceptions.dart';
 import 'ffi/codec.dart';
 import 'ffi/types.dart';
@@ -34,6 +38,10 @@ class MatterGroup {
 
   GroupOnOff get onOff => GroupOnOff._(this);
   GroupLevelControl get levelControl => GroupLevelControl._(this);
+  GroupColorControl get colorControl => GroupColorControl(this);
+  GroupDoorLock get doorLock => GroupDoorLock(this);
+  GroupThermostat get thermostat => GroupThermostat(this);
+  GroupWindowCovering get windowCovering => GroupWindowCovering(this);
 
   // ── Raw multicast command ─────────────────────────────────────────────────
 
