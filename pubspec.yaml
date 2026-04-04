@@ -1,13 +1,26 @@
 name: matter_dart
 description: >-
-  Dart controller bridge for the Matter smart home protocol. Commissions
-  devices, reads/writes attributes, subscribes to reports, and sends group
-  multicast commands. Built on the connectedhomeip C++ SDK via Dart build hooks.
+  Matter smart home controller for Dart. Commission devices, read/write
+  attributes, subscribe to reports, and send group multicast commands.
 version: 0.1.0
 
 homepage:      https://github.com/meta-flutter/workspace-automation
 repository:    https://github.com/meta-flutter/workspace-automation
 issue_tracker: https://github.com/meta-flutter/workspace-automation/issues
+documentation: https://pub.dev/documentation/matter_dart/latest/
+
+topics:
+  - iot
+  - smart-home
+  - matter
+  - ffi
+
+screenshots:
+  - description: Flutter example app showing device list and group control.
+    path: doc/screenshot.png
+
+funding:
+  - https://github.com/sponsors/meta-flutter
 
 environment:
   sdk: ">=3.10.0 <4.0.0"
