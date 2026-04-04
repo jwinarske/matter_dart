@@ -3,3 +3,12 @@
 /// Commissions devices, reads/writes attributes, subscribes to reports,
 /// and sends group multicast commands via the connectedhomeip C++ SDK.
 library matter_dart;
+
+export 'src/matter_client.dart';
+export 'src/matter_node.dart';
+export 'src/matter_endpoint.dart';
+export 'src/matter_cluster.dart';
+export 'src/matter_attribute.dart';
+export 'src/commissioning.dart';
+export 'src/exceptions.dart';
+export 'src/ffi/types.dart';

@@ -1,0 +1,172 @@
+// matter_client.dart — top-level Matter controller.
+
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'commissioning.dart';
+import 'exceptions.dart';
+import 'ffi/codec.dart';
+import 'ffi/types.dart';
+import 'matter_node.dart';
+
+/// Abstract interface for the bridge ABI, enabling mock injection.
+abstract class MatterBridgeAbi {
+  Object? controllerCreate(int eventsPort, String storagePath);
+  void controllerDestroy(Object handle);
+  void commission(Object handle, int nodeId, String payload, int resultPort);
+  void unpair(Object handle, int nodeId, int resultPort);
+  void readAttribute(Object handle, int nodeId, int endpointId,
+      int clusterId, int attributeId, int resultPort);
+  void writeAttribute(Object handle, int nodeId, int endpointId,
+      int clusterId, int attributeId, Uint8List tlvBuf, int resultPort);
+  void invokeCommand(Object handle, int nodeId, int endpointId,
+      int clusterId, int commandId, Uint8List fieldsJson, int resultPort);
+  Object? subscribeAttribute(Object handle, int nodeId, int endpointId,
+      int clusterId, int attributeId, int minInterval, int maxInterval,
+      int reportsPort);
+  void subscriptionShutdown(Object subHandle);
+  Object? subscribeEvent(Object handle, int nodeId, int endpointId,
+      int clusterId, int eventId, int minInterval, int maxInterval,
+      int eventsPort);
+  void groupsAddGroup(Object handle, int nodeId, int endpointId,
+      int groupId, String groupName, int resultPort);
+  void groupsRemoveGroup(Object handle, int nodeId, int endpointId,
+      int groupId, int resultPort);
+  void groupsViewGroup(Object handle, int nodeId, int endpointId,
+      int groupId, int resultPort);
+  void groupsGetMembership(Object handle, int nodeId, int endpointId,
+      int resultPort);
+  void groupKeySetWrite(Object handle, int nodeId, int endpointId,
+      Uint8List keySetJson, int resultPort);
+  void groupKeyMapWrite(Object handle, int nodeId, int endpointId,
+      Uint8List mapJson, int resultPort);
+  void groupInvokeCommand(Object handle, int groupId, int endpointId,
+      int clusterId, int commandId, Uint8List fieldsJson, int resultPort);
+}
+
+/// Matter controller. Manages fabric state, commissioned nodes, and groups.
+///
+/// ```dart
+/// final client = await MatterClient.create(
+///     storagePath: '/tmp/matter_dart');
+///
+/// // Commission a device
+/// final node = await client.commission(
+///     nodeId: 0x1234, setupPayload: 'MT:-24J0AFN00KA0648G00');
+/// ```
+class MatterClient {
+  final Object _handle;
+  final MatterBridgeAbi _bridge;
+  final StreamController<dynamic> _eventsController;
+
+  final _nodes = <int, MatterNode>{};
+  final _nodeAddedCtrl = StreamController<MatterNode>.broadcast();
+  final _nodeRemovedCtrl = StreamController<MatterNode>.broadcast();
+
+  Stream<MatterNode> get nodeAdded => _nodeAddedCtrl.stream;
+  Stream<MatterNode> get nodeRemoved => _nodeRemovedCtrl.stream;
+
+  MatterClient._(this._handle, this._bridge, this._eventsController) {
+    _eventsController.stream.listen(_onEvent);
+  }
+
+  /// Create a controller backed by a mock bridge (for testing).
+  static Future<MatterClient> createWithMock(
+    MatterBridgeAbi mock, {
+    required String storagePath,
+  }) async {
+    final eventsCtrl = StreamController<dynamic>.broadcast();
+    final handle = mock.controllerCreate(0, storagePath);
+    if (handle == null) {
+      throw const MatterInitException(
+          'Failed to initialise Matter controller');
+    }
+    return MatterClient._(handle, mock, eventsCtrl);
+  }
+
+  // ── Commissioning ──────────────────────────────────────────────────────────
+
+  /// Commission a device into this fabric.
+  /// [setupPayload] is a QR code (MT:...) or 11-digit manual code.
+  ///
+  /// Yields [CommissioningStageEvent]s during the process.
+  /// Completes with the commissioned [MatterNode].
+  Future<MatterNode> commission({
+    required int nodeId,
+    required String setupPayload,
+    void Function(CommissioningStageEvent)? onStage,
+  }) async {
+    final resultCtrl = StreamController<dynamic>.broadcast();
+    final done = Completer<MatterNode>();
+
+    resultCtrl.stream.listen((dynamic msg) {
+      if (msg is! Uint8List) return;
+      switch (msg[0]) {
+        case WireDiscriminator.commissionStage:
+          final stage = GlazeCodec.decode<CommissioningStageEvent>(msg, 1);
+          onStage?.call(stage);
+        case WireDiscriminator.nodeAdded:
+          final info = GlazeCodec.decode<MatterNodeInfo>(msg, 1);
+          final node = _upsertNode(info);
+          if (!done.isCompleted) done.complete(node);
+          resultCtrl.close();
+        case WireDiscriminator.error:
+          final err = GlazeCodec.decode<MatterErrorPayload>(msg, 1);
+          if (!done.isCompleted) {
+            done.completeError(MatterCommissionException(err.message));
+          }
+          resultCtrl.close();
+      }
+    });
+
+    _bridge.commission(_handle, nodeId, setupPayload, 0);
+
+    return done.future;
+  }
+
+  /// Remove a node from the fabric.
+  Future<void> unpair(int nodeId) async {
+    _bridge.unpair(_handle, nodeId, 0);
+    _nodes.remove(nodeId);
+  }
+
+  // ── Node access ────────────────────────────────────────────────────────────
+
+  /// All nodes currently in the fabric.
+  List<MatterNode> get nodes => List.unmodifiable(_nodes.values);
+
+  /// Access a specific commissioned node.
+  MatterNode node(int nodeId) =>
+      _nodes[nodeId] ?? (throw MatterNodeNotFoundException(nodeId));
+
+  Future<void> close() async {
+    _bridge.controllerDestroy(_handle);
+    await _nodeAddedCtrl.close();
+    await _nodeRemovedCtrl.close();
+    await _eventsController.close();
+  }
+
+  // ── Internal ──────────────────────────────────────────────────────────────
+
+  MatterNode _upsertNode(MatterNodeInfo info) {
+    // For mock testing, _clientHandle is the mock's handle object.
+    // In production, this will be a Pointer<Void>.
+    final node = MatterNode(_handle as dynamic, info);
+    _nodes[info.nodeId] = node;
+    _nodeAddedCtrl.add(node);
+    return node;
+  }
+
+  void _onEvent(dynamic msg) {
+    if (msg is! Uint8List) return;
+    switch (msg[0]) {
+      case WireDiscriminator.nodeAdded:
+        final info = GlazeCodec.decode<MatterNodeInfo>(msg, 1);
+        _upsertNode(info);
+      case WireDiscriminator.nodeRemoved:
+        final info = GlazeCodec.decode<MatterNodeInfo>(msg, 1);
+        final removed = _nodes.remove(info.nodeId);
+        if (removed != null) _nodeRemovedCtrl.add(removed);
+    }
+  }
+}
