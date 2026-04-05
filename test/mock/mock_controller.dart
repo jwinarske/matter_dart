@@ -27,7 +27,9 @@ Future<(MatterClient, TestMatterBridge)> createTestClient({
   String storagePath = ':memory:',
 }) async {
   final mock = TestMatterBridge();
-  final client = await MatterClient.createWithMock(mock,
-      storagePath: storagePath);
+  final client = await MatterClient.createWithMock(
+    mock,
+    storagePath: storagePath,
+  );
   return (client, mock);
 }

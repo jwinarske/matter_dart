@@ -24,15 +24,6 @@ import '../matter_cluster.dart';
 /// on endpoint 0.
 class BasicInformationCluster extends MatterCluster {
   static const clusterId = 0x0028;
-  static const _attrDataModelRevision = 0x0000;
-  static const _attrVendorName = 0x0001;
-  static const _attrVendorId = 0x0002;
-  static const _attrProductName = 0x0003;
-  static const _attrProductId = 0x0004;
-  static const _attrNodeLabel = 0x0005;
-  static const _attrHardwareVersion = 0x0007;
-  static const _attrSoftwareVersion = 0x0009;
-
   BasicInformationCluster(super.clientHandle, super.nodeId, super.endpointId);
 
   Future<String> readVendorName() async {

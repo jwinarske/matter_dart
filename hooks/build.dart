@@ -35,35 +35,39 @@ import 'dart:io';
 import 'package:code_assets/code_assets.dart';
 import 'package:hooks/hooks.dart';
 
-const _assetId = 'package:matter_dart/matter_bridge';
-
 void main(List<String> args) async {
   await build(args, (input, output) async {
-    final os     = input.config.code.targetOS;
-    final arch   = input.config.code.targetArchitecture;
+    final os = input.config.code.targetOS;
+    final arch = input.config.code.targetArchitecture;
     final pkgDir = input.packageRoot.toFilePath();
     final outDir = input.outputDirectory.toFilePath();
 
     // ── Step 1: locate or clone the Matter SDK ──────────────────────────────
-    final sdkPath = _locateSdk(pkgDir) ??
-        await _cloneSdk(pkgDir, output);
+    final sdkPath = _locateSdk(pkgDir) ?? await _cloneSdk(pkgDir, output);
 
     // ── Step 2: build the Matter SDK if needed ──────────────────────────────
     final buildDir = await _buildSdk(sdkPath, outDir, os, arch, output);
 
     // ── Step 3: compile the bridge ──────────────────────────────────────────
     final bridgeLib = await _compileBridge(
-        pkgDir, sdkPath, buildDir, outDir, os, arch, output);
+      pkgDir,
+      sdkPath,
+      buildDir,
+      outDir,
+      os,
+      arch,
+      output,
+    );
 
     // ── Step 4: register the CodeAsset ──────────────────────────────────────
-    output.assets.code.add(CodeAsset(
-      package: input.packageName,
-      name: 'matter_bridge',
-      linkMode: DynamicLoadingBundled(),
-      os: os,
-      architecture: arch,
-      file: Uri.file(bridgeLib),
-    ));
+    output.assets.code.add(
+      CodeAsset(
+        package: input.packageName,
+        name: 'matter_bridge',
+        linkMode: DynamicLoadingBundled(),
+        file: Uri.file(bridgeLib),
+      ),
+    );
 
     // Mark SDK source files as dependencies so the hook re-runs on changes
     output.dependencies.add(Uri.file('$pkgDir/src/matter_bridge.cpp'));
@@ -91,30 +95,50 @@ String? _locateSdk(String pkgDir) {
   return null;
 }
 
-Future<String> _cloneSdk(String pkgDir, BuildOutput output) async {
-  final home  = Platform.environment['HOME'] ?? pkgDir;
-  final dest  = '$home/.matter/connectedhomeip';
+Future<String> _cloneSdk(String pkgDir, BuildOutputBuilder output) async {
+  final home = Platform.environment['HOME'] ?? pkgDir;
+  final dest = '$home/.matter/connectedhomeip';
   stdout.writeln('[matter_dart hook] Cloning Matter SDK into $dest ...');
-  stdout.writeln('  This is a large repo (~1 GB). Set MATTER_SDK_PATH to skip.');
+  stdout.writeln(
+    '  This is a large repo (~1 GB). Set MATTER_SDK_PATH to skip.',
+  );
 
   await _run('git', [
-    'clone', '--depth=1', '--recurse-submodules',
-    'https://github.com/project-chip/connectedhomeip', dest,
+    'clone',
+    '--depth=1',
+    'https://github.com/project-chip/connectedhomeip',
+    dest,
   ]);
+  stdout.writeln(
+    '[matter_dart hook] Initialising submodules (takes ~10 min)...',
+  );
+  await _run('git', [
+    'submodule',
+    'update',
+    '--init',
+    '--recursive',
+  ], workingDirectory: dest);
   return dest;
 }
 
 // ── SDK build logic ───────────────────────────────────────────────────────────
 
-Future<String> _buildSdk(String sdkPath, String outDir,
-    OS os, Architecture arch, BuildOutput output) async {
+Future<String> _buildSdk(
+  String sdkPath,
+  String outDir,
+  OS os,
+  Architecture arch,
+  BuildOutputBuilder output,
+) async {
   if (Platform.environment['MATTER_SKIP_BUILD'] == '1') {
     final prebuilt = Platform.environment['MATTER_BUILD_DIR'] ?? '';
-    if (prebuilt.isNotEmpty && Directory(prebuilt).existsSync()) return prebuilt;
+    if (prebuilt.isNotEmpty && Directory(prebuilt).existsSync()) {
+      return prebuilt;
+    }
   }
 
   // Check for a build stamp file to avoid rebuilding every time
-  final stamp    = File('$outDir/.matter_sdk_built');
+  final stamp = File('$outDir/.matter_sdk_built');
   final buildDir = '$outDir/matter_sdk_out/${_archStr(arch)}';
 
   if (stamp.existsSync()) {
@@ -122,13 +146,17 @@ Future<String> _buildSdk(String sdkPath, String outDir,
     return buildDir;
   }
 
-  stdout.writeln('[matter_dart hook] Building Matter SDK — this takes 15–45 min');
+  stdout.writeln(
+    '[matter_dart hook] Building Matter SDK — this takes 15–45 min',
+  );
   stdout.writeln('  SDK: $sdkPath');
   stdout.writeln('  Out: $buildDir');
 
   // Bootstrap the Matter environment (installs Python deps, gn, ninja)
-  await _run('bash', ['-c', 'source $sdkPath/scripts/activate.sh'],
-      workingDirectory: sdkPath);
+  await _run('bash', [
+    '-c',
+    'source $sdkPath/scripts/activate.sh',
+  ], workingDirectory: sdkPath);
 
   // GN args for a minimal controller-only build
   final gnArgs = [
@@ -142,10 +170,16 @@ Future<String> _buildSdk(String sdkPath, String outDir,
     if (os == OS.linux && arch == Architecture.arm64) 'target_cpu="arm64"',
   ].join(' ');
 
-  await _run('gn', ['gen', buildDir, '--args=$gnArgs'],
-      workingDirectory: sdkPath);
-  await _run('ninja', ['-C', buildDir, 'src/controller:controller'],
-      workingDirectory: sdkPath);
+  await _run('gn', [
+    'gen',
+    buildDir,
+    '--args=$gnArgs',
+  ], workingDirectory: sdkPath);
+  await _run('ninja', [
+    '-C',
+    buildDir,
+    'src/controller:controller',
+  ], workingDirectory: sdkPath);
 
   stamp.writeAsStringSync(DateTime.now().toIso8601String());
   return buildDir;
@@ -153,9 +187,16 @@ Future<String> _buildSdk(String sdkPath, String outDir,
 
 // ── Bridge compilation ────────────────────────────────────────────────────────
 
-Future<String> _compileBridge(String pkgDir, String sdkPath, String buildDir,
-    String outDir, OS os, Architecture arch, BuildOutput output) async {
-  final ext    = os == OS.macOS ? '.dylib' : '.so';
+Future<String> _compileBridge(
+  String pkgDir,
+  String sdkPath,
+  String buildDir,
+  String outDir,
+  OS os,
+  Architecture arch,
+  BuildOutputBuilder output,
+) async {
+  final ext = os == OS.macOS ? '.dylib' : '.so';
   final libOut = '$outDir/libmatter_bridge$ext';
 
   // Include paths needed by the bridge
@@ -168,7 +209,7 @@ Future<String> _compileBridge(String pkgDir, String sdkPath, String buildDir,
     '$sdkPath/third_party/nlassert/repo/include',
     '$sdkPath/third_party/nlio/repo/include',
     '$sdkPath/zzz_generated/app-common',
-    '$pkgDir/src',   // bridge headers
+    '$pkgDir/src', // bridge headers
   ].expand((p) => ['-I', p]).toList();
 
   // SDK static libs to link
@@ -191,7 +232,7 @@ Future<String> _compileBridge(String pkgDir, String sdkPath, String buildDir,
     '-DCHIP_HAVE_CONFIG_H',
     ...includes,
     '$pkgDir/src/matter_bridge.cpp',
-    '$pkgDir/src/matter_types.h',   // header-only, included by bridge
+    '$pkgDir/src/matter_types.h', // header-only, included by bridge
     '$pkgDir/src/tlv_decoder.cpp',
     '$pkgDir/src/group_bridge.cpp',
     '$pkgDir/src/commissioning_bridge.cpp',
@@ -209,18 +250,28 @@ Future<String> _compileBridge(String pkgDir, String sdkPath, String buildDir,
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 String _archStr(Architecture arch) => switch (arch) {
-  Architecture.x64   => 'linux-x64',
+  Architecture.x64 => 'linux-x64',
   Architecture.arm64 => 'linux-arm64',
-  _                  => 'unknown',
+  _ => 'unknown',
 };
 
-Future<void> _run(String exe, List<String> args,
-    {String? workingDirectory}) async {
-  final result = await Process.run(exe, args,
-      workingDirectory: workingDirectory,
-      runInShell: true);
+Future<void> _run(
+  String exe,
+  List<String> args, {
+  String? workingDirectory,
+}) async {
+  final result = await Process.run(
+    exe,
+    args,
+    workingDirectory: workingDirectory,
+    runInShell: true,
+  );
   if (result.exitCode != 0) {
-    throw ProcessException(exe, args,
-        result.stderr.toString(), result.exitCode);
+    throw ProcessException(
+      exe,
+      args,
+      result.stderr.toString(),
+      result.exitCode,
+    );
   }
 }

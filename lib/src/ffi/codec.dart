@@ -52,7 +52,7 @@ class GlazeCodec {
   /// Encode a Dart object to JSON bytes for sending to the bridge.
   static Uint8List encode(Object value) {
     final json = jsonEncode(value);
-    return utf8.encode(json) as Uint8List;
+    return Uint8List.fromList(utf8.encode(json));
   }
 
   // ── Internal decoders ────────────────────────────────────────────────────
@@ -72,7 +72,10 @@ class GlazeCodec {
   static CommissioningStageEvent _decodeCommissionStage(Uint8List payload) {
     if (payload.length < 8) {
       return const CommissioningStageEvent(
-          stageIndex: 0, stageCount: 0, stageName: 'Unknown');
+        stageIndex: 0,
+        stageCount: 0,
+        stageName: 'Unknown',
+      );
     }
     final bd = ByteData.sublistView(payload);
     final stageIndex = bd.getUint32(0, Endian.little);
@@ -81,7 +84,10 @@ class GlazeCodec {
         ? utf8.decode(payload.sublist(8))
         : 'Stage $stageIndex';
     return CommissioningStageEvent(
-        stageIndex: stageIndex, stageCount: stageCount, stageName: stageName);
+      stageIndex: stageIndex,
+      stageCount: stageCount,
+      stageName: stageName,
+    );
   }
 
   static MatterNodeInfo _decodeMatterNodeInfo(Uint8List payload) {

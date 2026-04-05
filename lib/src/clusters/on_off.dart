@@ -16,21 +16,12 @@
 
 // on_off.dart — OnOff cluster (0x0006) typed accessor.
 
-import '../matter_attribute.dart';
 import '../matter_cluster.dart';
 import '../subscription.dart';
 
 /// OnOff cluster accessor for a specific endpoint.
 class OnOffCluster extends MatterCluster {
   static const clusterId = 0x0006;
-  static const _attrOnOff = 0x0000;
-  static const _attrGlobalSceneControl = 0x4000;
-  static const _attrOnTime = 0x4001;
-  static const _attrOffWaitTime = 0x4002;
-
-  static const _cmdOff = 0x00;
-  static const _cmdOn = 0x01;
-  static const _cmdToggle = 0x02;
 
   OnOffCluster(super.clientHandle, super.nodeId, super.endpointId);
 

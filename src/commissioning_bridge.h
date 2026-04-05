@@ -23,52 +23,83 @@
 
 #pragma once
 
-#include "dart_api_dl.h"
 #include "matter_types.h"
+#include <dart_api_dl.h>
 
 #include <cstdint>
-#include <functional>
 #include <memory>
 #include <string>
 
-// Forward declarations for Matter SDK types
-namespace chip {
-namespace Controller {
-class DeviceCommissioner;
-}
-}
+#include <controller/CHIPDeviceController.h>
+#include <controller/CHIPDeviceControllerFactory.h>
+#include <controller/ExampleOperationalCredentialsIssuer.h>
+#include <credentials/DeviceAttestationCredsProvider.h>
+#include <credentials/GroupDataProviderImpl.h>
+#include <credentials/PersistentStorageOpCertStore.h>
+#include <credentials/attestation_verifier/DeviceAttestationVerifier.h>
+#include <crypto/PersistentStorageOperationalKeystore.h>
+#include <crypto/RawKeySessionKeystore.h>
+#include <platform/CHIPDeviceLayer.h>
+#include <platform/PlatformManager.h>
 
-class CommissioningBridge {
+/// Bridge between the Matter SDK's DeviceCommissioner and Dart.
+///
+/// Implements DevicePairingDelegate to receive commissioning callbacks
+/// and forwards them to Dart ReceivePorts via Dart_PostCObject_DL.
+class CommissioningBridge : public chip::Controller::DevicePairingDelegate
+{
 public:
-    CommissioningBridge(Dart_Port events_port, const std::string& storage_path);
-    ~CommissioningBridge();
+    CommissioningBridge(Dart_Port events_port, const std::string & storage_path);
+    ~CommissioningBridge() override;
 
-    // Commission a device into the fabric.
-    // Sends MatterCommissionStage (0x05) progress, then MatterNodeAdded (0x06)
-    // or MatterError (0x30) to result_port.
-    void Commission(uint64_t node_id, const std::string& setup_payload,
-                    Dart_Port result_port);
+    /// Commission a device into the fabric.
+    /// Posts MatterCommissionStage (0x05) progress, then MatterNodeAdded (0x06)
+    /// or MatterError (0x30) to result_port.
+    void Commission(uint64_t node_id, const std::string & setup_payload, Dart_Port result_port);
 
-    // Remove a device from the fabric.
-    // Sends MatterNodeRemoved (0x07) or MatterError (0x30) to result_port.
+    /// Remove a device from the fabric.
     void Unpair(uint64_t node_id, Dart_Port result_port);
 
-    // Get the underlying DeviceCommissioner handle for use by other bridges.
-    chip::Controller::DeviceCommissioner* GetCommissioner() const {
-        return commissioner_.get();
-    }
+    /// Get the commissioner for use by other bridges (attribute reads, etc.)
+    chip::Controller::DeviceCommissioner & GetCommissioner() { return commissioner_; }
+
+    bool IsInitialized() const { return initialized_; }
+
+    // ── DevicePairingDelegate overrides ─────────────────────────────────────
+
+    void OnStatusUpdate(chip::Controller::DevicePairingDelegate::Status status) override;
+    void OnPairingComplete(CHIP_ERROR error) override;
+    void OnCommissioningComplete(chip::NodeId deviceId, CHIP_ERROR error) override;
+    void OnCommissioningStatusUpdate(chip::PeerId peerId, chip::Controller::CommissioningStage stageCompleted,
+                                     CHIP_ERROR error) override;
+    void OnPairingDeleted(CHIP_ERROR error) override;
+
+    // Public for access by ScheduleWork callbacks
+    Dart_Port events_port_;
+    Dart_Port commission_result_port_ = 0;
+    Dart_Port unpair_result_port_     = 0;
+    uint64_t commissioning_node_id_   = 0;
 
 private:
-    Dart_Port events_port_;
     std::string storage_path_;
-    std::unique_ptr<chip::Controller::DeviceCommissioner> commissioner_;
+    bool initialized_ = false;
 
-    // Post a discriminator-tagged message to a Dart port.
-    static void PostAttributeReport(Dart_Port port,
-                                     const MatterAttributeReport& report);
-    static void PostError(Dart_Port port, const MatterError& error);
-    static void PostNodeAdded(Dart_Port port, const MatterNodeInfo& info);
-    static void PostNodeRemoved(Dart_Port port, const MatterNodeInfo& info);
-    static void PostCommissionStage(Dart_Port port,
-                                     const MatterCommissionStage& stage);
+    // Matter SDK objects
+    chip::Controller::DeviceCommissioner commissioner_;
+    chip::Controller::ExampleOperationalCredentialsIssuer cred_issuer_;
+    chip::PersistentStorageOperationalKeystore operational_keystore_;
+    chip::Credentials::PersistentStorageOpCertStore op_cert_store_;
+    chip::Credentials::GroupDataProviderImpl group_data_provider_;
+    chip::Crypto::RawKeySessionKeystore session_keystore_;
+
+    // Stack initialization
+    CHIP_ERROR InitStack();
+    CHIP_ERROR InitCommissioner();
+
+public:
+    // Post helpers (public for ScheduleWork callbacks)
+    static void PostError(Dart_Port port, const MatterError & error);
+    static void PostNodeAdded(Dart_Port port, const MatterNodeInfo & info);
+    static void PostNodeRemoved(Dart_Port port, const MatterNodeInfo & info);
+    static void PostCommissionStage(Dart_Port port, const MatterCommissionStage & stage);
 };

@@ -35,10 +35,7 @@ abstract final class WireDiscriminator {
 }
 
 /// Security policy for group keys.
-enum GroupKeySecurityPolicy {
-  trustFirst,
-  cacheAndSync,
-}
+enum GroupKeySecurityPolicy { trustFirst, cacheAndSync }
 
 /// A group key set installed on a node via GroupKeyManagement cluster.
 class GroupKeySet {
@@ -79,10 +76,7 @@ class GroupKeyMapEntry {
   final int groupId;
   final int groupKeySetId;
 
-  const GroupKeyMapEntry({
-    required this.groupId,
-    required this.groupKeySetId,
-  });
+  const GroupKeyMapEntry({required this.groupId, required this.groupKeySetId});
 
   Map<String, Object> toWire() => {
     'GroupId': groupId,
@@ -91,20 +85,10 @@ class GroupKeyMapEntry {
 }
 
 /// Access control privilege levels.
-enum AccessControlPrivilege {
-  view,
-  proxyView,
-  operate,
-  manage,
-  administer,
-}
+enum AccessControlPrivilege { view, proxyView, operate, manage, administer }
 
 /// Access control authentication modes.
-enum AccessControlAuthMode {
-  pase,
-  case_,
-  group,
-}
+enum AccessControlAuthMode { pase, case_, group }
 
 /// An access control entry for a node.
 class AccessControlEntry {

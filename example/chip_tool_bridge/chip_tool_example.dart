@@ -21,6 +21,8 @@
 // This wrapper is significantly simpler than the native bridge but
 // only supports command invocation (no subscriptions, no push reports).
 
+// ignore_for_file: avoid_print
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -31,8 +33,10 @@ class ChipToolBridge {
 
   Future<void> start() async {
     _process = await Process.start(
-        'chip-tool', ['interactive', 'start'],
-        environment: {'CHIP_TOOL_STORAGE': '/tmp/chip_tool_store'});
+      'chip-tool',
+      ['interactive', 'start'],
+      environment: {'CHIP_TOOL_STORAGE': '/tmp/chip_tool_store'},
+    );
     _process.stdout
         .transform(utf8.decoder)
         .transform(const LineSplitter())
@@ -66,8 +70,7 @@ Future<void> main() async {
   print('OnOff toggle result: $result');
 
   // Read current level
-  final level = await bridge.invoke(
-      'levelcontrol read current-level 0x1234 1');
+  final level = await bridge.invoke('levelcontrol read current-level 0x1234 1');
   print('Current level: $level');
 
   await bridge.close();

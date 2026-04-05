@@ -64,21 +64,26 @@ class _GroupScreenState extends State<GroupScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('OnOff (Group)',
-                      style: Theme.of(context).textTheme.titleMedium),
+                  Text(
+                    'OnOff (Group)',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                   const SizedBox(height: 12),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
                       FilledButton(
-                          onPressed: () => _groupOnOff('on'),
-                          child: const Text('All On')),
+                        onPressed: () => _groupOnOff('on'),
+                        child: const Text('All On'),
+                      ),
                       FilledButton(
-                          onPressed: () => _groupOnOff('off'),
-                          child: const Text('All Off')),
+                        onPressed: () => _groupOnOff('off'),
+                        child: const Text('All Off'),
+                      ),
                       FilledButton(
-                          onPressed: () => _groupOnOff('toggle'),
-                          child: const Text('Toggle')),
+                        onPressed: () => _groupOnOff('toggle'),
+                        child: const Text('Toggle'),
+                      ),
                     ],
                   ),
                 ],
@@ -95,8 +100,10 @@ class _GroupScreenState extends State<GroupScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Level Control (Group)',
-                      style: Theme.of(context).textTheme.titleMedium),
+                  Text(
+                    'Level Control (Group)',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                   const SizedBox(height: 12),
                   Wrap(
                     spacing: 8,
@@ -122,14 +129,17 @@ class _GroupScreenState extends State<GroupScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Group Setup',
-                      style: Theme.of(context).textTheme.titleMedium),
+                  Text(
+                    'Group Setup',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                   const SizedBox(height: 8),
                   const Text(
-                      'To set up a group, commission devices first, then '
-                      'use the CLI examples:\n\n'
-                      '  dart run example/groups/setup_group.dart\n'
-                      '  dart run example/groups/group_command.dart'),
+                    'To set up a group, commission devices first, then '
+                    'use the CLI examples:\n\n'
+                    '  dart run example/groups/setup_group.dart\n'
+                    '  dart run example/groups/group_command.dart',
+                  ),
                 ],
               ),
             ),
@@ -165,9 +175,11 @@ class _GroupScreenState extends State<GroupScreen> {
     try {
       final group = widget.client.group(groupId: _groupId);
       await group.levelControl.moveToLevel(
-          endpoint: 1, level: level, transitionTime: 10);
-      setState(() =>
-          _status = 'Sent level $level to group $_groupId');
+        endpoint: 1,
+        level: level,
+        transitionTime: 10,
+      );
+      setState(() => _status = 'Sent level $level to group $_groupId');
     } catch (e) {
       setState(() => _status = 'Error: $e');
     }

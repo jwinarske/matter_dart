@@ -59,23 +59,25 @@ void main() {
       // Start commission — it won't complete because the mock doesn't
       // post back a NodeAdded message. That's okay for this test.
       // We just verify the bridge method was invoked correctly.
-      unawaited(client.commission(
-          nodeId: 0x1234, setupPayload: 'MT:-24J0AFN00KA0648G00').
-          catchError((_) {}));
+      client
+          .commission(nodeId: 0x1234, setupPayload: 'MT:-24J0AFN00KA0648G00')
+          .ignore();
 
       // Allow microtasks to run
       await Future<void>.delayed(Duration.zero);
 
       expect(mock.commissionCalls, hasLength(1));
       expect(mock.commissionCalls.first.nodeId, equals(0x1234));
-      expect(mock.commissionCalls.first.payload,
-          equals('MT:-24J0AFN00KA0648G00'));
+      expect(
+        mock.commissionCalls.first.payload,
+        equals('MT:-24J0AFN00KA0648G00'),
+      );
     });
 
     test('mock tracks commissioned nodes', () async {
-      unawaited(client.commission(
-          nodeId: 0x1234, setupPayload: 'MT:-24J0AFN00KA0648G00').
-          catchError((_) {}));
+      client
+          .commission(nodeId: 0x1234, setupPayload: 'MT:-24J0AFN00KA0648G00')
+          .ignore();
       await Future<void>.delayed(Duration.zero);
 
       expect(mock.commissionedNodes, contains(0x1234));
@@ -85,11 +87,13 @@ void main() {
   group('unpair', () {
     test('calls bridge unpair with correct node ID', () async {
       // First commission a node (in mock, this just tracks it)
-      unawaited(client.commission(
-          nodeId: 0x1234, setupPayload: 'MT:test').catchError((_) {}));
+      client.commission(nodeId: 0x1234, setupPayload: 'MT:test').ignore();
       await Future<void>.delayed(Duration.zero);
 
-      await client.unpair(0x1234);
+      // unpair() now awaits a ReceivePort response, but mock doesn't
+      // post back. Start it and verify the bridge was called.
+      client.unpair(0x1234).ignore();
+      await Future<void>.delayed(Duration.zero);
 
       expect(mock.unpairCalls, contains(0x1234));
       expect(mock.commissionedNodes, isNot(contains(0x1234)));
@@ -172,8 +176,7 @@ void main() {
       final wire = keySet.toWire();
       expect(wire['GroupKeySetId'], equals(42));
       expect(wire['SecurityPolicy'], equals(0));
-      expect(wire['EpochKey0'],
-          equals('00112233445566778899aabbccddeeff'));
+      expect(wire['EpochKey0'], equals('00112233445566778899aabbccddeeff'));
       expect(wire.containsKey('EpochKey1'), isFalse);
     });
   });
@@ -190,7 +193,10 @@ void main() {
   group('CommissioningStageEvent', () {
     test('toString is descriptive', () {
       const e = CommissioningStageEvent(
-          stageIndex: 2, stageCount: 6, stageName: 'CASESession');
+        stageIndex: 2,
+        stageCount: 6,
+        stageName: 'CASESession',
+      );
       expect(e.toString(), contains('2/6'));
       expect(e.toString(), contains('CASESession'));
     });
@@ -202,6 +208,3 @@ class _FailingBridge extends TestMatterBridge {
   @override
   Object? controllerCreate(int eventsPort, String storagePath) => null;
 }
-
-/// Helper to suppress unhandled futures in tests.
-void unawaited(Future<void> future) {}

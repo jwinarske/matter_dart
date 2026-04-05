@@ -16,16 +16,14 @@
 
 // matter_endpoint.dart — Endpoint accessor on a commissioned node.
 
-import 'dart:ffi';
-
 import 'matter_attribute.dart';
-import 'matter_node.dart';
 
 /// A specific endpoint on a Matter node.
 ///
 /// Provides access to typed cluster accessors and raw attribute operations.
 class MatterEndpoint {
-  final Pointer<Void> _clientHandle;
+  // ignore: unused_field
+  final Object _clientHandle;
   final int nodeId;
   final int endpointId;
 

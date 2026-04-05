@@ -22,11 +22,7 @@ class DeviceScreen extends StatefulWidget {
   final MatterClient client;
   final MatterNode node;
 
-  const DeviceScreen({
-    super.key,
-    required this.client,
-    required this.node,
-  });
+  const DeviceScreen({super.key, required this.client, required this.node});
 
   @override
   State<DeviceScreen> createState() => _DeviceScreenState();
@@ -39,8 +35,7 @@ class _DeviceScreenState extends State<DeviceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final nodeHex =
-        '0x${widget.node.nodeId.toRadixString(16).toUpperCase()}';
+    final nodeHex = '0x${widget.node.nodeId.toRadixString(16).toUpperCase()}';
 
     return Scaffold(
       appBar: AppBar(title: Text('Device $nodeHex')),
@@ -54,16 +49,20 @@ class _DeviceScreenState extends State<DeviceScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Node ID: $nodeHex',
-                      style: Theme.of(context).textTheme.titleMedium),
+                  Text(
+                    'Node ID: $nodeHex',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                   if (widget.node.info.deviceName.isNotEmpty)
                     Text('Name: ${widget.node.info.deviceName}'),
                   if (widget.node.info.vendorId != 0)
                     Text(
-                        'Vendor: 0x${widget.node.info.vendorId.toRadixString(16)}'),
+                      'Vendor: 0x${widget.node.info.vendorId.toRadixString(16)}',
+                    ),
                   if (widget.node.info.productId != 0)
                     Text(
-                        'Product: 0x${widget.node.info.productId.toRadixString(16)}'),
+                      'Product: 0x${widget.node.info.productId.toRadixString(16)}',
+                    ),
                 ],
               ),
             ),
@@ -78,8 +77,10 @@ class _DeviceScreenState extends State<DeviceScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('OnOff Cluster',
-                      style: Theme.of(context).textTheme.titleMedium),
+                  Text(
+                    'OnOff Cluster',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                   const SizedBox(height: 8),
                   SwitchListTile(
                     title: const Text('Power'),
@@ -90,11 +91,13 @@ class _DeviceScreenState extends State<DeviceScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
                       FilledButton(
-                          onPressed: () => _readOnOff(),
-                          child: const Text('Read')),
+                        onPressed: () => _readOnOff(),
+                        child: const Text('Read'),
+                      ),
                       FilledButton(
-                          onPressed: () => _toggleOnOff(),
-                          child: const Text('Toggle')),
+                        onPressed: () => _toggleOnOff(),
+                        child: const Text('Toggle'),
+                      ),
                     ],
                   ),
                 ],
@@ -111,8 +114,10 @@ class _DeviceScreenState extends State<DeviceScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Level Control',
-                      style: Theme.of(context).textTheme.titleMedium),
+                  Text(
+                    'Level Control',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                   const SizedBox(height: 8),
                   Slider(
                     value: _level.toDouble(),
@@ -139,10 +144,12 @@ class _DeviceScreenState extends State<DeviceScreen> {
               color: Theme.of(context).colorScheme.errorContainer,
               child: Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text(_error,
-                    style: TextStyle(
-                        color:
-                            Theme.of(context).colorScheme.onErrorContainer)),
+                child: Text(
+                  _error,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onErrorContainer,
+                  ),
+                ),
               ),
             ),
           ],
@@ -154,7 +161,10 @@ class _DeviceScreenState extends State<DeviceScreen> {
   Future<void> _readOnOff() async {
     try {
       final report = await widget.node.readAttribute(
-          endpointId: 1, clusterId: 0x0006, attributeId: 0x0000);
+        endpointId: 1,
+        clusterId: 0x0006,
+        attributeId: 0x0000,
+      );
       setState(() {
         _onOff = report.value as bool? ?? false;
         _error = '';
@@ -179,10 +189,11 @@ class _DeviceScreenState extends State<DeviceScreen> {
   Future<void> _setLevel() async {
     try {
       await widget.node.writeAttribute(
-          endpointId: 1,
-          clusterId: 0x0008,
-          attributeId: 0x0000,
-          value: _level);
+        endpointId: 1,
+        clusterId: 0x0008,
+        attributeId: 0x0000,
+        value: _level,
+      );
       setState(() => _error = '');
     } catch (e) {
       setState(() => _error = e.toString());

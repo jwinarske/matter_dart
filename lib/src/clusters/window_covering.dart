@@ -23,30 +23,20 @@ import '../subscription.dart';
 class WindowCoveringCluster extends MatterCluster {
   static const clusterId = 0x0102;
 
-  // Attributes
-  static const _attrCurrentPositionLiftPercent100ths = 0x000E;
-  static const _attrCurrentPositionTiltPercent100ths = 0x000F;
-  static const _attrOperationalStatus = 0x000A;
-
-  // Commands
-  static const _cmdUpOrOpen = 0x00;
-  static const _cmdDownOrClose = 0x01;
-  static const _cmdStopMotion = 0x02;
-  static const _cmdGoToLiftPercentage = 0x05;
-  static const _cmdGoToTiltPercentage = 0x08;
-
   WindowCoveringCluster(super.clientHandle, super.nodeId, super.endpointId);
 
   /// Read current lift position in 100ths of a percent (0–10000).
   Future<int> readCurrentPositionLiftPercent() async {
     throw UnimplementedError(
-        'readCurrentPositionLiftPercent requires bridge connection');
+      'readCurrentPositionLiftPercent requires bridge connection',
+    );
   }
 
   /// Read operational status bitmask.
   Future<int> readOperationalStatus() async {
     throw UnimplementedError(
-        'readOperationalStatus requires bridge connection');
+      'readOperationalStatus requires bridge connection',
+    );
   }
 
   /// Open the covering (move up).
@@ -66,15 +56,15 @@ class WindowCoveringCluster extends MatterCluster {
 
   /// Move to a specific lift percentage (0–10000, in 100ths of percent).
   /// 0 = fully open, 10000 = fully closed.
-  Future<void> goToLiftPercentage({
-    required int liftPercent100ths,
-  }) async {
+  Future<void> goToLiftPercentage({required int liftPercent100ths}) async {
     if (liftPercent100ths < 0 || liftPercent100ths > 10000) {
-      throw ArgumentError.value(liftPercent100ths, 'liftPercent100ths',
-          'Must be 0–10000');
+      throw ArgumentError.value(
+        liftPercent100ths,
+        'liftPercent100ths',
+        'Must be 0–10000',
+      );
     }
-    throw UnimplementedError(
-        'goToLiftPercentage requires bridge connection');
+    throw UnimplementedError('goToLiftPercentage requires bridge connection');
   }
 
   /// Subscribe to lift position changes.
@@ -83,7 +73,8 @@ class WindowCoveringCluster extends MatterCluster {
     int maxIntervalSeconds = 60,
   }) async {
     throw UnimplementedError(
-        'subscribeCurrentPositionLift requires bridge connection');
+      'subscribeCurrentPositionLift requires bridge connection',
+    );
   }
 }
 
@@ -97,17 +88,21 @@ class GroupWindowCovering {
 
   GroupWindowCovering(this._group);
 
-  Future<void> upOrOpen({required int endpoint}) =>
-      _group.invokeCommand(
-          endpoint: endpoint, clusterId: _clusterId, commandId: _cmdUpOrOpen);
+  Future<void> upOrOpen({required int endpoint}) => _group.invokeCommand(
+    endpoint: endpoint,
+    clusterId: _clusterId,
+    commandId: _cmdUpOrOpen,
+  );
 
-  Future<void> downOrClose({required int endpoint}) =>
-      _group.invokeCommand(
-          endpoint: endpoint, clusterId: _clusterId,
-          commandId: _cmdDownOrClose);
+  Future<void> downOrClose({required int endpoint}) => _group.invokeCommand(
+    endpoint: endpoint,
+    clusterId: _clusterId,
+    commandId: _cmdDownOrClose,
+  );
 
-  Future<void> stopMotion({required int endpoint}) =>
-      _group.invokeCommand(
-          endpoint: endpoint, clusterId: _clusterId,
-          commandId: _cmdStopMotion);
+  Future<void> stopMotion({required int endpoint}) => _group.invokeCommand(
+    endpoint: endpoint,
+    clusterId: _clusterId,
+    commandId: _cmdStopMotion,
+  );
 }

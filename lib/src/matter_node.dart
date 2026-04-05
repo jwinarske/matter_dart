@@ -17,7 +17,6 @@
 // matter_node.dart — A commissioned Matter device in the fabric.
 
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'commissioning.dart';
 import 'matter_attribute.dart';
@@ -47,8 +46,7 @@ class MatterNode {
     required int attributeId,
   }) async {
     // Requires native bridge connection
-    throw UnimplementedError(
-        'readAttribute requires native bridge connection');
+    throw UnimplementedError('readAttribute requires native bridge connection');
   }
 
   /// Read all attributes on an endpoint/cluster (wildcard read).
@@ -57,7 +55,8 @@ class MatterNode {
     required int clusterId,
   }) async {
     throw UnimplementedError(
-        'readAttributeAll requires native bridge connection');
+      'readAttributeAll requires native bridge connection',
+    );
   }
 
   /// Write an attribute value.
@@ -68,7 +67,8 @@ class MatterNode {
     required Object value,
   }) async {
     throw UnimplementedError(
-        'writeAttribute requires native bridge connection');
+      'writeAttribute requires native bridge connection',
+    );
   }
 
   /// Subscribe to attribute change reports.
@@ -80,7 +80,8 @@ class MatterNode {
     int maxIntervalSeconds = 60,
   }) async {
     throw UnimplementedError(
-        'subscribeAttribute requires native bridge connection');
+      'subscribeAttribute requires native bridge connection',
+    );
   }
 
   /// Subscribe to event reports.
@@ -92,7 +93,8 @@ class MatterNode {
     int maxIntervalSeconds = 60,
   }) async {
     throw UnimplementedError(
-        'subscribeEvent requires native bridge connection');
+      'subscribeEvent requires native bridge connection',
+    );
   }
 
   /// Access the Groups cluster on a specific endpoint.
@@ -100,8 +102,9 @@ class MatterNode {
   MatterNodeGroups groups(int endpointId) {
     if (_bridge == null) {
       throw UnimplementedError(
-          'groups requires bridge — use MatterClient.createWithMock()');
+        'groups requires bridge — use MatterClient.createWithMock()',
+      );
     }
-    return MatterNodeGroups(_clientHandle, _bridge!, nodeId, endpointId);
+    return MatterNodeGroups(_clientHandle, _bridge, nodeId, endpointId);
   }
 }

@@ -25,19 +25,6 @@ import '../subscription.dart';
 class ColorControlCluster extends MatterCluster {
   static const clusterId = 0x0300;
 
-  // Attributes
-  static const _attrCurrentHue = 0x0000;
-  static const _attrCurrentSaturation = 0x0001;
-  static const _attrCurrentX = 0x0003;
-  static const _attrCurrentY = 0x0004;
-  static const _attrColorTemperatureMireds = 0x0007;
-  static const _attrColorMode = 0x0008;
-
-  // Commands
-  static const _cmdMoveToHueAndSaturation = 0x06;
-  static const _cmdMoveToColor = 0x07;
-  static const _cmdMoveToColorTemperature = 0x0A;
-
   ColorControlCluster(super.clientHandle, super.nodeId, super.endpointId);
 
   /// Read current hue (0–254).
@@ -48,13 +35,15 @@ class ColorControlCluster extends MatterCluster {
   /// Read current saturation (0–254).
   Future<int> readCurrentSaturation() async {
     throw UnimplementedError(
-        'readCurrentSaturation requires bridge connection');
+      'readCurrentSaturation requires bridge connection',
+    );
   }
 
   /// Read current color temperature in mireds.
   Future<int> readColorTemperatureMireds() async {
     throw UnimplementedError(
-        'readColorTemperatureMireds requires bridge connection');
+      'readColorTemperatureMireds requires bridge connection',
+    );
   }
 
   /// Move to a specific hue and saturation.
@@ -71,7 +60,8 @@ class ColorControlCluster extends MatterCluster {
       throw ArgumentError.value(saturation, 'saturation', 'Must be 0–254');
     }
     throw UnimplementedError(
-        'moveToHueAndSaturation requires bridge connection');
+      'moveToHueAndSaturation requires bridge connection',
+    );
   }
 
   /// Move to a specific CIE XY color.
@@ -92,7 +82,8 @@ class ColorControlCluster extends MatterCluster {
     int transitionTime = 0,
   }) async {
     throw UnimplementedError(
-        'moveToColorTemperature requires bridge connection');
+      'moveToColorTemperature requires bridge connection',
+    );
   }
 
   /// Subscribe to color temperature changes.
@@ -101,7 +92,8 @@ class ColorControlCluster extends MatterCluster {
     int maxIntervalSeconds = 60,
   }) async {
     throw UnimplementedError(
-        'subscribeColorTemperature requires bridge connection');
+      'subscribeColorTemperature requires bridge connection',
+    );
   }
 }
 
@@ -120,25 +112,27 @@ class GroupColorControl {
     required int saturation,
     int transitionTime = 0,
   }) => _group.invokeCommand(
-      endpoint: endpoint,
-      clusterId: _clusterId,
-      commandId: _cmdMoveToHueAndSaturation,
-      fields: {
-        'Hue': hue,
-        'Saturation': saturation,
-        'TransitionTime': transitionTime,
-      });
+    endpoint: endpoint,
+    clusterId: _clusterId,
+    commandId: _cmdMoveToHueAndSaturation,
+    fields: {
+      'Hue': hue,
+      'Saturation': saturation,
+      'TransitionTime': transitionTime,
+    },
+  );
 
   Future<void> moveToColorTemperature({
     required int endpoint,
     required int colorTemperatureMireds,
     int transitionTime = 0,
   }) => _group.invokeCommand(
-      endpoint: endpoint,
-      clusterId: _clusterId,
-      commandId: _cmdMoveToColorTemperature,
-      fields: {
-        'ColorTemperatureMireds': colorTemperatureMireds,
-        'TransitionTime': transitionTime,
-      });
+    endpoint: endpoint,
+    clusterId: _clusterId,
+    commandId: _cmdMoveToColorTemperature,
+    fields: {
+      'ColorTemperatureMireds': colorTemperatureMireds,
+      'TransitionTime': transitionTime,
+    },
+  );
 }

@@ -15,10 +15,6 @@ topics:
   - matter
   - ffi
 
-screenshots:
-  - description: Flutter example app showing device list and group control.
-    path: doc/screenshot.png
-
 funding:
   - https://github.com/sponsors/meta-flutter
 

@@ -41,14 +41,6 @@ class MockMatterBridge implements MatterBridgeAbi {
 
   /// Map from "port" to a stream controller for delivering messages.
   /// In the mock, we use nodeId or a counter as the port key.
-  final _resultControllers = <int, StreamController<dynamic>>{};
-  int _nextPortId = 1;
-
-  StreamController<dynamic> _getOrCreatePort(int portId) {
-    return _resultControllers.putIfAbsent(
-        portId, () => StreamController<dynamic>.broadcast());
-  }
-
   // ── MatterBridgeAbi implementation ───────────────────────────────────────
 
   @override
@@ -79,27 +71,54 @@ class MockMatterBridge implements MatterBridgeAbi {
   }
 
   @override
-  void readAttribute(Object handle, int nodeId, int endpointId,
-      int clusterId, int attributeId, int resultPort) {
+  void readAttribute(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int clusterId,
+    int attributeId,
+    int resultPort,
+  ) {
     // Implemented in PR 5
   }
 
   @override
-  void writeAttribute(Object handle, int nodeId, int endpointId,
-      int clusterId, int attributeId, Uint8List tlvBuf, int resultPort) {
+  void writeAttribute(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int clusterId,
+    int attributeId,
+    Uint8List tlvBuf,
+    int resultPort,
+  ) {
     // Implemented in PR 5
   }
 
   @override
-  void invokeCommand(Object handle, int nodeId, int endpointId,
-      int clusterId, int commandId, Uint8List fieldsJson, int resultPort) {
+  void invokeCommand(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int clusterId,
+    int commandId,
+    Uint8List fieldsJson,
+    int resultPort,
+  ) {
     // Implemented in PR 5
   }
 
   @override
-  Object? subscribeAttribute(Object handle, int nodeId, int endpointId,
-      int clusterId, int attributeId, int minInterval, int maxInterval,
-      int reportsPort) {
+  Object? subscribeAttribute(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int clusterId,
+    int attributeId,
+    int minInterval,
+    int maxInterval,
+    int reportsPort,
+  ) {
     // Implemented in PR 5
     return null;
   }
@@ -110,52 +129,96 @@ class MockMatterBridge implements MatterBridgeAbi {
   }
 
   @override
-  Object? subscribeEvent(Object handle, int nodeId, int endpointId,
-      int clusterId, int eventId, int minInterval, int maxInterval,
-      int eventsPort) {
+  Object? subscribeEvent(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int clusterId,
+    int eventId,
+    int minInterval,
+    int maxInterval,
+    int eventsPort,
+  ) {
     // Implemented in PR 5
     return null;
   }
 
   @override
-  void groupsAddGroup(Object handle, int nodeId, int endpointId,
-      int groupId, String groupName, int resultPort) {
+  void groupsAddGroup(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int groupId,
+    String groupName,
+    int resultPort,
+  ) {
     // Implemented in PR 6
   }
 
   @override
-  void groupsRemoveGroup(Object handle, int nodeId, int endpointId,
-      int groupId, int resultPort) {
+  void groupsRemoveGroup(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int groupId,
+    int resultPort,
+  ) {
     // Implemented in PR 6
   }
 
   @override
-  void groupsViewGroup(Object handle, int nodeId, int endpointId,
-      int groupId, int resultPort) {
+  void groupsViewGroup(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int groupId,
+    int resultPort,
+  ) {
     // Implemented in PR 6
   }
 
   @override
-  void groupsGetMembership(Object handle, int nodeId, int endpointId,
-      int resultPort) {
+  void groupsGetMembership(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int resultPort,
+  ) {
     // Implemented in PR 6
   }
 
   @override
-  void groupKeySetWrite(Object handle, int nodeId, int endpointId,
-      Uint8List keySetJson, int resultPort) {
+  void groupKeySetWrite(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    Uint8List keySetJson,
+    int resultPort,
+  ) {
     // Implemented in PR 6
   }
 
   @override
-  void groupKeyMapWrite(Object handle, int nodeId, int endpointId,
-      Uint8List mapJson, int resultPort) {
+  void groupKeyMapWrite(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    Uint8List mapJson,
+    int resultPort,
+  ) {
     // Implemented in PR 6
   }
 
   @override
-  void groupInvokeCommand(Object handle, int groupId, int endpointId,
-      int clusterId, int commandId, Uint8List fieldsJson, int resultPort) {
+  void groupInvokeCommand(
+    Object handle,
+    int groupId,
+    int endpointId,
+    int clusterId,
+    int commandId,
+    Uint8List fieldsJson,
+    int resultPort,
+  ) {
     // Implemented in PR 6
   }
 }
@@ -172,9 +235,6 @@ class TestMatterBridge implements MatterBridgeAbi {
   // Track commission callbacks so tests can verify
   final commissionCalls = <({int nodeId, String payload})>[];
   final unpairCalls = <int>[];
-
-  // Completers for async operations
-  Completer<MatterNode>? _lastCommissionCompleter;
 
   @override
   Object? controllerCreate(int eventsPort, String storagePath) => Object();
@@ -195,55 +255,126 @@ class TestMatterBridge implements MatterBridgeAbi {
   }
 
   @override
-  void readAttribute(Object handle, int nodeId, int endpointId,
-      int clusterId, int attributeId, int resultPort) {}
+  void readAttribute(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int clusterId,
+    int attributeId,
+    int resultPort,
+  ) {}
 
   @override
-  void writeAttribute(Object handle, int nodeId, int endpointId,
-      int clusterId, int attributeId, Uint8List tlvBuf, int resultPort) {}
+  void writeAttribute(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int clusterId,
+    int attributeId,
+    Uint8List tlvBuf,
+    int resultPort,
+  ) {}
 
   @override
-  void invokeCommand(Object handle, int nodeId, int endpointId,
-      int clusterId, int commandId, Uint8List fieldsJson, int resultPort) {}
+  void invokeCommand(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int clusterId,
+    int commandId,
+    Uint8List fieldsJson,
+    int resultPort,
+  ) {}
 
   @override
-  Object? subscribeAttribute(Object handle, int nodeId, int endpointId,
-      int clusterId, int attributeId, int minInterval, int maxInterval,
-      int reportsPort) => null;
+  Object? subscribeAttribute(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int clusterId,
+    int attributeId,
+    int minInterval,
+    int maxInterval,
+    int reportsPort,
+  ) => null;
 
   @override
   void subscriptionShutdown(Object subHandle) {}
 
   @override
-  Object? subscribeEvent(Object handle, int nodeId, int endpointId,
-      int clusterId, int eventId, int minInterval, int maxInterval,
-      int eventsPort) => null;
+  Object? subscribeEvent(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int clusterId,
+    int eventId,
+    int minInterval,
+    int maxInterval,
+    int eventsPort,
+  ) => null;
 
   @override
-  void groupsAddGroup(Object handle, int nodeId, int endpointId,
-      int groupId, String groupName, int resultPort) {}
+  void groupsAddGroup(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int groupId,
+    String groupName,
+    int resultPort,
+  ) {}
 
   @override
-  void groupsRemoveGroup(Object handle, int nodeId, int endpointId,
-      int groupId, int resultPort) {}
+  void groupsRemoveGroup(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int groupId,
+    int resultPort,
+  ) {}
 
   @override
-  void groupsViewGroup(Object handle, int nodeId, int endpointId,
-      int groupId, int resultPort) {}
+  void groupsViewGroup(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int groupId,
+    int resultPort,
+  ) {}
 
   @override
-  void groupsGetMembership(Object handle, int nodeId, int endpointId,
-      int resultPort) {}
+  void groupsGetMembership(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int resultPort,
+  ) {}
 
   @override
-  void groupKeySetWrite(Object handle, int nodeId, int endpointId,
-      Uint8List keySetJson, int resultPort) {}
+  void groupKeySetWrite(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    Uint8List keySetJson,
+    int resultPort,
+  ) {}
 
   @override
-  void groupKeyMapWrite(Object handle, int nodeId, int endpointId,
-      Uint8List mapJson, int resultPort) {}
+  void groupKeyMapWrite(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    Uint8List mapJson,
+    int resultPort,
+  ) {}
 
   @override
-  void groupInvokeCommand(Object handle, int groupId, int endpointId,
-      int clusterId, int commandId, Uint8List fieldsJson, int resultPort) {}
+  void groupInvokeCommand(
+    Object handle,
+    int groupId,
+    int endpointId,
+    int clusterId,
+    int commandId,
+    Uint8List fieldsJson,
+    int resultPort,
+  ) {}
 }

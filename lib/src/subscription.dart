@@ -39,8 +39,7 @@ import 'matter_attribute.dart';
 /// ```
 class MatterSubscription {
   final Object _subHandle;
-  final StreamController<AttributeReport> _ctrl =
-      StreamController.broadcast();
+  final StreamController<AttributeReport> _ctrl = StreamController.broadcast();
   final void Function(Object) _shutdownFn;
 
   bool _active = true;
@@ -77,8 +76,7 @@ class MatterSubscription {
 /// A live Matter event subscription.
 class MatterEventSubscription {
   final Object _subHandle;
-  final StreamController<EventReport> _ctrl =
-      StreamController.broadcast();
+  final StreamController<EventReport> _ctrl = StreamController.broadcast();
   final void Function(Object) _shutdownFn;
 
   bool _active = true;
@@ -92,16 +90,18 @@ class MatterEventSubscription {
     switch (msg[0]) {
       case WireDiscriminator.eventReport:
         // Minimal decode — event payload decoding
-        _ctrl.add(EventReport(
-          nodeId: 0,
-          endpointId: 0,
-          clusterId: 0,
-          eventId: 0,
-          eventNumber: 0,
-          priority: 0,
-          timestampMs: 0,
-          value: null,
-        ));
+        _ctrl.add(
+          const EventReport(
+            nodeId: 0,
+            endpointId: 0,
+            clusterId: 0,
+            eventId: 0,
+            eventNumber: 0,
+            priority: 0,
+            timestampMs: 0,
+            value: null,
+          ),
+        );
       case WireDiscriminator.subscriptionEstablished:
         break;
       case WireDiscriminator.subscriptionTerminated:

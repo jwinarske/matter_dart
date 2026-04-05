@@ -65,7 +65,8 @@ class _CommissionScreenState extends State<CommissionScreen> {
                   ? const SizedBox(
                       height: 20,
                       width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2))
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
                   : const Text('Commission'),
             ),
             const SizedBox(height: 16),
@@ -74,17 +75,23 @@ class _CommissionScreenState extends State<CommissionScreen> {
             if (_stages.isNotEmpty) ...[
               Text('Progress:', style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: 8),
-              ...List.generate(_stages.length, (i) => Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Row(
-                  children: [
-                    const Icon(Icons.check_circle, size: 16,
-                        color: Colors.green),
-                    const SizedBox(width: 8),
-                    Text(_stages[i]),
-                  ],
+              ...List.generate(
+                _stages.length,
+                (i) => Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.check_circle,
+                        size: 16,
+                        color: Colors.green,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(_stages[i]),
+                    ],
+                  ),
                 ),
-              )),
+              ),
             ],
 
             // ── Result ──────────────────────────────────────────────────
@@ -97,9 +104,8 @@ class _CommissionScreenState extends State<CommissionScreen> {
                     'Commissioned node '
                     '0x${_result!.nodeId.toRadixString(16).toUpperCase()}',
                     style: TextStyle(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .onPrimaryContainer),
+                      color: Theme.of(context).colorScheme.onPrimaryContainer,
+                    ),
                   ),
                 ),
               ),
@@ -110,11 +116,12 @@ class _CommissionScreenState extends State<CommissionScreen> {
                 color: Theme.of(context).colorScheme.errorContainer,
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Text(_error!,
-                      style: TextStyle(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onErrorContainer)),
+                  child: Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onErrorContainer,
+                    ),
+                  ),
                 ),
               ),
           ],

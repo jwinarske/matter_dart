@@ -25,14 +25,11 @@
 // Multicast has no per-device ACK — the command is fire-and-forget.
 
 import 'dart:async';
-import 'dart:convert';
-import 'dart:typed_data';
 
 import 'clusters/color_control.dart';
 import 'clusters/door_lock.dart';
 import 'clusters/thermostat.dart';
 import 'clusters/window_covering.dart';
-import 'exceptions.dart';
 import 'ffi/codec.dart';
 import 'ffi/types.dart';
 import 'matter_client.dart';
@@ -72,8 +69,14 @@ class MatterGroup {
   }) async {
     final json = GlazeCodec.encode(fields);
     _bridge.groupInvokeCommand(
-        _clientHandle, groupId, endpoint,
-        clusterId, commandId, json, 0);
+      _clientHandle,
+      groupId,
+      endpoint,
+      clusterId,
+      commandId,
+      json,
+      0,
+    );
   }
 }
 
@@ -87,17 +90,23 @@ class GroupOnOff {
 
   GroupOnOff._(this._group);
 
-  Future<void> on({required int endpoint}) =>
-      _group.invokeCommand(
-          endpoint: endpoint, clusterId: _clusterId, commandId: _cmdOn);
+  Future<void> on({required int endpoint}) => _group.invokeCommand(
+    endpoint: endpoint,
+    clusterId: _clusterId,
+    commandId: _cmdOn,
+  );
 
-  Future<void> off({required int endpoint}) =>
-      _group.invokeCommand(
-          endpoint: endpoint, clusterId: _clusterId, commandId: _cmdOff);
+  Future<void> off({required int endpoint}) => _group.invokeCommand(
+    endpoint: endpoint,
+    clusterId: _clusterId,
+    commandId: _cmdOff,
+  );
 
-  Future<void> toggle({required int endpoint}) =>
-      _group.invokeCommand(
-          endpoint: endpoint, clusterId: _clusterId, commandId: _cmdToggle);
+  Future<void> toggle({required int endpoint}) => _group.invokeCommand(
+    endpoint: endpoint,
+    clusterId: _clusterId,
+    commandId: _cmdToggle,
+  );
 }
 
 /// Level Control cluster operations on a Matter group.
@@ -115,15 +124,16 @@ class GroupLevelControl {
     int optionsMask = 0,
     int optionsOverride = 0,
   }) => _group.invokeCommand(
-      endpoint: endpoint,
-      clusterId: _clusterId,
-      commandId: _cmdMoveToLevel,
-      fields: {
-        'Level': level,
-        'TransitionTime': transitionTime,
-        'OptionsMask': optionsMask,
-        'OptionsOverride': optionsOverride,
-      });
+    endpoint: endpoint,
+    clusterId: _clusterId,
+    commandId: _cmdMoveToLevel,
+    fields: {
+      'Level': level,
+      'TransitionTime': transitionTime,
+      'OptionsMask': optionsMask,
+      'OptionsOverride': optionsOverride,
+    },
+  );
 }
 
 /// Per-node group membership management (unicast setup).
@@ -136,33 +146,37 @@ class MatterNodeGroups {
   final int _endpointId;
 
   MatterNodeGroups(
-      this._clientHandle, this._bridge, this._nodeId, this._endpointId);
+    this._clientHandle,
+    this._bridge,
+    this._nodeId,
+    this._endpointId,
+  );
 
   /// Add this node to a group. Sends unicast AddGroup command.
-  Future<void> addGroup({
-    required int groupId,
-    required String name,
-  }) async {
+  Future<void> addGroup({required int groupId, required String name}) async {
     _bridge.groupsAddGroup(
-        _clientHandle, _nodeId, _endpointId, groupId, name, 0);
+      _clientHandle,
+      _nodeId,
+      _endpointId,
+      groupId,
+      name,
+      0,
+    );
   }
 
   /// Remove this node from a group.
   Future<void> removeGroup({required int groupId}) async {
-    _bridge.groupsRemoveGroup(
-        _clientHandle, _nodeId, _endpointId, groupId, 0);
+    _bridge.groupsRemoveGroup(_clientHandle, _nodeId, _endpointId, groupId, 0);
   }
 
   /// View group info on this node.
   Future<void> viewGroup({required int groupId}) async {
-    _bridge.groupsViewGroup(
-        _clientHandle, _nodeId, _endpointId, groupId, 0);
+    _bridge.groupsViewGroup(_clientHandle, _nodeId, _endpointId, groupId, 0);
   }
 
   /// Get all group memberships on this endpoint.
   Future<GroupMembershipResponse> getGroupMembership() async {
-    _bridge.groupsGetMembership(
-        _clientHandle, _nodeId, _endpointId, 0);
+    _bridge.groupsGetMembership(_clientHandle, _nodeId, _endpointId, 0);
     // In production, this would await the response from the bridge.
     // For now, return a placeholder.
     return const GroupMembershipResponse(capacity: 0, groupIds: []);

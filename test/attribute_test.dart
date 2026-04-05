@@ -17,22 +17,17 @@
 @TestOn('vm')
 library attribute_test;
 
-import 'dart:typed_data';
-
 import 'package:matter_dart/matter_dart.dart';
 import 'package:test/test.dart';
 
-import 'mock/mock_matter_bridge.dart';
 import 'mock/mock_controller.dart';
 
 void main() {
-  late TestMatterBridge mock;
   late MatterClient client;
 
   setUp(() async {
     final result = await createTestClient();
     client = result.$1;
-    mock = result.$2;
   });
 
   tearDown(() => client.close());
@@ -67,7 +62,7 @@ void main() {
       );
       final str = report.toString();
       expect(str, contains('1234'));
-      expect(str, contains('0006'));
+      expect(str, contains('cluster=0x6'));
     });
 
     test('value can be null', () {

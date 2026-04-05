@@ -33,15 +33,15 @@ void main() {
     test('encodes true', () {
       final bytes = TlvEncoder.encode(true);
       expect(bytes, isNotEmpty);
-      expect(bytes[0] & 0x1F, equals(TlvType.boolean));
-      expect(bytes[0] & 0x01, equals(1));
+      // true = boolean base (0x08) | 1 = 0x09
+      expect(bytes[0], equals(TlvType.boolean | 1));
     });
 
     test('encodes false', () {
       final bytes = TlvEncoder.encode(false);
       expect(bytes, isNotEmpty);
-      expect(bytes[0] & 0x1F, equals(TlvType.boolean));
-      expect(bytes[0] & 0x01, equals(0));
+      // false = boolean base (0x08) | 0 = 0x08
+      expect(bytes[0], equals(TlvType.boolean));
     });
 
     test('encodes small unsigned int', () {

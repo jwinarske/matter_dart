@@ -23,16 +23,6 @@ import '../subscription.dart';
 class DoorLockCluster extends MatterCluster {
   static const clusterId = 0x0101;
 
-  // Attributes
-  static const _attrLockState = 0x0000;
-  static const _attrLockType = 0x0001;
-  static const _attrActuatorEnabled = 0x0002;
-
-  // Commands
-  static const _cmdLockDoor = 0x00;
-  static const _cmdUnlockDoor = 0x01;
-  static const _cmdUnlockWithTimeout = 0x03;
-
   DoorLockCluster(super.clientHandle, super.nodeId, super.endpointId);
 
   /// Read the current lock state.
@@ -57,8 +47,7 @@ class DoorLockCluster extends MatterCluster {
     required int timeoutSeconds,
     String? pinCode,
   }) async {
-    throw UnimplementedError(
-        'unlockWithTimeout requires bridge connection');
+    throw UnimplementedError('unlockWithTimeout requires bridge connection');
   }
 
   /// Subscribe to lock state changes.
@@ -66,8 +55,7 @@ class DoorLockCluster extends MatterCluster {
     int minIntervalSeconds = 0,
     int maxIntervalSeconds = 60,
   }) async {
-    throw UnimplementedError(
-        'subscribeLockState requires bridge connection');
+    throw UnimplementedError('subscribeLockState requires bridge connection');
   }
 }
 
@@ -80,11 +68,15 @@ class GroupDoorLock {
 
   GroupDoorLock(this._group);
 
-  Future<void> lockDoor({required int endpoint}) =>
-      _group.invokeCommand(
-          endpoint: endpoint, clusterId: _clusterId, commandId: _cmdLockDoor);
+  Future<void> lockDoor({required int endpoint}) => _group.invokeCommand(
+    endpoint: endpoint,
+    clusterId: _clusterId,
+    commandId: _cmdLockDoor,
+  );
 
-  Future<void> unlockDoor({required int endpoint}) =>
-      _group.invokeCommand(
-          endpoint: endpoint, clusterId: _clusterId, commandId: _cmdUnlockDoor);
+  Future<void> unlockDoor({required int endpoint}) => _group.invokeCommand(
+    endpoint: endpoint,
+    clusterId: _clusterId,
+    commandId: _cmdUnlockDoor,
+  );
 }

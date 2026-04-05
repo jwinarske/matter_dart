@@ -16,21 +16,12 @@
 
 // level_control.dart — Level Control cluster (0x0008) typed accessor.
 
-import '../matter_attribute.dart';
 import '../matter_cluster.dart';
 import '../subscription.dart';
 
 /// Level Control cluster accessor for a specific endpoint.
 class LevelControlCluster extends MatterCluster {
   static const clusterId = 0x0008;
-  static const _attrCurrentLevel = 0x0000;
-  static const _attrMinLevel = 0x0002;
-  static const _attrMaxLevel = 0x0003;
-
-  static const _cmdMoveToLevel = 0x00;
-  static const _cmdMove = 0x01;
-  static const _cmdStep = 0x02;
-  static const _cmdStop = 0x03;
 
   LevelControlCluster(super.clientHandle, super.nodeId, super.endpointId);
 
@@ -59,6 +50,7 @@ class LevelControlCluster extends MatterCluster {
     int maxIntervalSeconds = 60,
   }) async {
     throw UnimplementedError(
-        'subscribeCurrentLevel requires bridge connection');
+      'subscribeCurrentLevel requires bridge connection',
+    );
   }
 }

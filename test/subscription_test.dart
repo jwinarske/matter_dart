@@ -55,7 +55,9 @@ void main() {
       final sub = MatterSubscription(Object(), (_) {});
 
       // Post a SubscriptionTerminated message
-      final msg = Uint8List.fromList([WireDiscriminator.subscriptionTerminated]);
+      final msg = Uint8List.fromList([
+        WireDiscriminator.subscriptionTerminated,
+      ]);
       sub.handleMessage(msg);
 
       expect(sub.isActive, isFalse);

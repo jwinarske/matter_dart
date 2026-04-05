@@ -24,7 +24,8 @@ class MatterErrorPayload {
   const MatterErrorPayload({required this.code, required this.message});
 
   @override
-  String toString() => 'MatterErrorPayload(code: 0x${code.toRadixString(16)}, '
+  String toString() =>
+      'MatterErrorPayload(code: 0x${code.toRadixString(16)}, '
       'message: $message)';
 }
 

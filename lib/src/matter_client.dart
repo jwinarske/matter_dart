@@ -17,11 +17,14 @@
 // matter_client.dart — top-level Matter controller.
 
 import 'dart:async';
+import 'dart:ffi';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'commissioning.dart';
 import 'exceptions.dart';
 import 'ffi/codec.dart';
+import 'ffi/native_bridge.dart';
 import 'ffi/types.dart';
 import 'matter_group.dart';
 import 'matter_node.dart';
@@ -32,33 +35,104 @@ abstract class MatterBridgeAbi {
   void controllerDestroy(Object handle);
   void commission(Object handle, int nodeId, String payload, int resultPort);
   void unpair(Object handle, int nodeId, int resultPort);
-  void readAttribute(Object handle, int nodeId, int endpointId,
-      int clusterId, int attributeId, int resultPort);
-  void writeAttribute(Object handle, int nodeId, int endpointId,
-      int clusterId, int attributeId, Uint8List tlvBuf, int resultPort);
-  void invokeCommand(Object handle, int nodeId, int endpointId,
-      int clusterId, int commandId, Uint8List fieldsJson, int resultPort);
-  Object? subscribeAttribute(Object handle, int nodeId, int endpointId,
-      int clusterId, int attributeId, int minInterval, int maxInterval,
-      int reportsPort);
+  void readAttribute(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int clusterId,
+    int attributeId,
+    int resultPort,
+  );
+  void writeAttribute(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int clusterId,
+    int attributeId,
+    Uint8List tlvBuf,
+    int resultPort,
+  );
+  void invokeCommand(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int clusterId,
+    int commandId,
+    Uint8List fieldsJson,
+    int resultPort,
+  );
+  Object? subscribeAttribute(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int clusterId,
+    int attributeId,
+    int minInterval,
+    int maxInterval,
+    int reportsPort,
+  );
   void subscriptionShutdown(Object subHandle);
-  Object? subscribeEvent(Object handle, int nodeId, int endpointId,
-      int clusterId, int eventId, int minInterval, int maxInterval,
-      int eventsPort);
-  void groupsAddGroup(Object handle, int nodeId, int endpointId,
-      int groupId, String groupName, int resultPort);
-  void groupsRemoveGroup(Object handle, int nodeId, int endpointId,
-      int groupId, int resultPort);
-  void groupsViewGroup(Object handle, int nodeId, int endpointId,
-      int groupId, int resultPort);
-  void groupsGetMembership(Object handle, int nodeId, int endpointId,
-      int resultPort);
-  void groupKeySetWrite(Object handle, int nodeId, int endpointId,
-      Uint8List keySetJson, int resultPort);
-  void groupKeyMapWrite(Object handle, int nodeId, int endpointId,
-      Uint8List mapJson, int resultPort);
-  void groupInvokeCommand(Object handle, int groupId, int endpointId,
-      int clusterId, int commandId, Uint8List fieldsJson, int resultPort);
+  Object? subscribeEvent(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int clusterId,
+    int eventId,
+    int minInterval,
+    int maxInterval,
+    int eventsPort,
+  );
+  void groupsAddGroup(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int groupId,
+    String groupName,
+    int resultPort,
+  );
+  void groupsRemoveGroup(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int groupId,
+    int resultPort,
+  );
+  void groupsViewGroup(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int groupId,
+    int resultPort,
+  );
+  void groupsGetMembership(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    int resultPort,
+  );
+  void groupKeySetWrite(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    Uint8List keySetJson,
+    int resultPort,
+  );
+  void groupKeyMapWrite(
+    Object handle,
+    int nodeId,
+    int endpointId,
+    Uint8List mapJson,
+    int resultPort,
+  );
+  void groupInvokeCommand(
+    Object handle,
+    int groupId,
+    int endpointId,
+    int clusterId,
+    int commandId,
+    Uint8List fieldsJson,
+    int resultPort,
+  );
 }
 
 /// Matter controller. Manages fabric state, commissioned nodes, and groups.
@@ -75,6 +149,7 @@ class MatterClient {
   final Object _handle;
   final MatterBridgeAbi _bridge;
   final StreamController<dynamic> _eventsController;
+  final ReceivePort? _eventsPort;
 
   final _nodes = <int, MatterNode>{};
   final _nodeAddedCtrl = StreamController<MatterNode>.broadcast();
@@ -83,24 +158,46 @@ class MatterClient {
   Stream<MatterNode> get nodeAdded => _nodeAddedCtrl.stream;
   Stream<MatterNode> get nodeRemoved => _nodeRemovedCtrl.stream;
 
-  MatterClient._(this._handle, this._bridge, this._eventsController) {
+  MatterClient._(
+    this._handle,
+    this._bridge,
+    this._eventsController, [
+    this._eventsPort,
+  ]) {
     _eventsController.stream.listen(_onEvent);
   }
 
   /// Create a controller. [storagePath] persists fabric state and
   /// operational credentials between sessions.
   ///
-  /// This requires the native bridge library (libmatter_bridge.so) to be
-  /// available. For testing, use [createWithMock] instead.
-  static Future<MatterClient> create({
-    required String storagePath,
-  }) async {
-    // In production, this would load the native library and call
-    // MatterBindings.controllerCreate. For now, this throws because
-    // the native library is not yet available without a built SDK.
-    throw const MatterInitException(
-        'Native bridge not available. Build the Matter SDK first, '
-        'or use MatterClient.createWithMock() for testing.');
+  /// The native bridge library (libmatter_bridge.so/.dylib) must be
+  /// available — it is built automatically by the Dart build hook
+  /// (hooks/build.dart) when you run `dart run` or `flutter build`.
+  ///
+  /// For testing without the native library, use [createWithMock].
+  static Future<MatterClient> create({required String storagePath}) async {
+    final NativeMatterBridge bridge;
+    try {
+      bridge = NativeMatterBridge.load();
+    } on ArgumentError catch (e) {
+      throw MatterInitException(
+        'Failed to load native bridge: $e. '
+        'Ensure the Matter SDK is built (see README).',
+      );
+    }
+
+    final eventsPort = ReceivePort('matter.events');
+    final eventsCtrl = StreamController<dynamic>.broadcast();
+    eventsPort.listen(eventsCtrl.add);
+    final handle = bridge.controllerCreate(
+      eventsPort.sendPort.nativePort,
+      storagePath,
+    );
+    if (handle == null) {
+      eventsPort.close();
+      throw const MatterInitException('Failed to initialise Matter controller');
+    }
+    return MatterClient._(handle, bridge, eventsCtrl, eventsPort);
   }
 
   /// Create a controller backed by a mock bridge (for testing).
@@ -111,8 +208,7 @@ class MatterClient {
     final eventsCtrl = StreamController<dynamic>.broadcast();
     final handle = mock.controllerCreate(0, storagePath);
     if (handle == null) {
-      throw const MatterInitException(
-          'Failed to initialise Matter controller');
+      throw const MatterInitException('Failed to initialise Matter controller');
     }
     return MatterClient._(handle, mock, eventsCtrl);
   }
@@ -129,10 +225,10 @@ class MatterClient {
     required String setupPayload,
     void Function(CommissioningStageEvent)? onStage,
   }) async {
-    final resultCtrl = StreamController<dynamic>.broadcast();
+    final port = ReceivePort('matter.commission');
     final done = Completer<MatterNode>();
 
-    resultCtrl.stream.listen((dynamic msg) {
+    port.listen((dynamic msg) {
       if (msg is! Uint8List) return;
       switch (msg[0]) {
         case WireDiscriminator.commissionStage:
@@ -142,25 +238,44 @@ class MatterClient {
           final info = GlazeCodec.decode<MatterNodeInfo>(msg, 1);
           final node = _upsertNode(info);
           if (!done.isCompleted) done.complete(node);
-          resultCtrl.close();
+          port.close();
         case WireDiscriminator.error:
           final err = GlazeCodec.decode<MatterErrorPayload>(msg, 1);
           if (!done.isCompleted) {
             done.completeError(MatterCommissionException(err.message));
           }
-          resultCtrl.close();
+          port.close();
       }
     });
 
-    _bridge.commission(_handle, nodeId, setupPayload, 0);
+    _bridge.commission(_handle, nodeId, setupPayload, port.sendPort.nativePort);
 
     return done.future;
   }
 
   /// Remove a node from the fabric.
   Future<void> unpair(int nodeId) async {
-    _bridge.unpair(_handle, nodeId, 0);
-    _nodes.remove(nodeId);
+    final port = ReceivePort('matter.unpair');
+    final done = Completer<void>();
+
+    port.listen((dynamic msg) {
+      if (msg is! Uint8List) return;
+      switch (msg[0]) {
+        case WireDiscriminator.nodeRemoved:
+          _nodes.remove(nodeId);
+          if (!done.isCompleted) done.complete();
+          port.close();
+        case WireDiscriminator.error:
+          final err = GlazeCodec.decode<MatterErrorPayload>(msg, 1);
+          if (!done.isCompleted) {
+            done.completeError(MatterOperationException(err.message));
+          }
+          port.close();
+      }
+    });
+
+    _bridge.unpair(_handle, nodeId, port.sendPort.nativePort);
+    return done.future;
   }
 
   // ── Node access ────────────────────────────────────────────────────────────
@@ -197,13 +312,15 @@ class MatterClient {
     required int endpoint,
     required List<GroupKeyMapEntry> entries,
   }) async {
-    final json = GlazeCodec.encode(
-        {'entries': entries.map((e) => e.toWire()).toList()});
+    final json = GlazeCodec.encode({
+      'entries': entries.map((e) => e.toWire()).toList(),
+    });
     _bridge.groupKeyMapWrite(_handle, nodeId, endpoint, json, 0);
   }
 
   Future<void> close() async {
     _bridge.controllerDestroy(_handle);
+    _eventsPort?.close();
     await _nodeAddedCtrl.close();
     await _nodeRemovedCtrl.close();
     await _eventsController.close();

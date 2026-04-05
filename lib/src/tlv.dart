@@ -262,7 +262,8 @@ class TlvDecoder {
             : bd.getUint16(0, Endian.little);
         offset += lenWidth;
         final bytes = Uint8List.fromList(
-            data.sublist(offset, offset + bytesLen));
+          data.sublist(offset, offset + bytesLen),
+        );
         return (bytes, offset + bytesLen);
 
       case TlvType.nullType:
@@ -271,8 +272,7 @@ class TlvDecoder {
       case TlvType.structure:
         final map = <String, Object?>{};
         var fieldIndex = 0;
-        while (offset < data.length &&
-            data[offset] != TlvType.endOfContainer) {
+        while (offset < data.length && data[offset] != TlvType.endOfContainer) {
           final (value, newOffset) = _decodeValue(data, offset);
           map['field_$fieldIndex'] = value;
           fieldIndex++;
@@ -284,8 +284,7 @@ class TlvDecoder {
       case TlvType.array:
       case TlvType.list:
         final list = <Object?>[];
-        while (offset < data.length &&
-            data[offset] != TlvType.endOfContainer) {
+        while (offset < data.length && data[offset] != TlvType.endOfContainer) {
           final (value, newOffset) = _decodeValue(data, offset);
           list.add(value);
           offset = newOffset;

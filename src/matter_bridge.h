@@ -41,7 +41,7 @@
 //   0xFF = sentinel (stream done)
 
 #pragma once
-#include "dart_api_dl.h"
+#include <dart_api_dl.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -50,111 +50,73 @@ extern "C" {
 #endif
 
 // Must be called once before any other function.
-void matter_bridge_init(void* dart_api_dl_data);
+void matter_bridge_init(void * dart_api_dl_data);
 
 // ── Controller lifecycle ─────────────────────────────────────────────────────
 // events_port receives: 0x06 NodeAdded, 0x07 NodeRemoved, commissioning events.
-void* matter_controller_create(Dart_Port events_port,
-                                const char* storage_path);
-void  matter_controller_destroy(void* handle);
+void * matter_controller_create(Dart_Port events_port, const char * storage_path);
+void matter_controller_destroy(void * handle);
 
 // ── Commissioning ──────────────��──────────────────────────────���──────────────
 // setup_payload: QR code (MT:...) or manual pairing code (11-digit)
 // result_port: receives 0x05 MatterCommissionStage stream, then 0x06 NodeAdded
 //              or 0x30 MatterError.
-void matter_commission(void* handle, uint64_t node_id,
-                        const char* setup_payload,
-                        Dart_Port result_port);
+void matter_commission(void * handle, uint64_t node_id, const char * setup_payload, Dart_Port result_port);
 
-void matter_unpair(void* handle, uint64_t node_id, Dart_Port result_port);
+void matter_unpair(void * handle, uint64_t node_id, Dart_Port result_port);
 
 // ── Attribute reads ──────��───────────────────────────────────────────────────
 // result_port: receives 0x01 MatterAttributeReport per attribute, then 0xFF.
 // endpoint=0xFFFF -> wildcard. cluster_id=0xFFFFFFFF -> wildcard.
 // attribute_id=0xFFFFFFFF -> wildcard.
-void matter_read_attribute(void* handle, uint64_t node_id,
-                            uint16_t endpoint_id,
-                            uint32_t cluster_id,
-                            uint32_t attribute_id,
-                            Dart_Port result_port);
+void matter_read_attribute(void * handle, uint64_t node_id, uint16_t endpoint_id, uint32_t cluster_id, uint32_t attribute_id,
+                           Dart_Port result_port);
 
 // ── Attribute writes ────────────────────────────────────────────��────────────
 // tlv_buf: TLV-encoded attribute value (matches Matter spec encoding)
 // result_port: receives 0x04 MatterWriteResponse or 0x30 MatterError.
-void matter_write_attribute(void* handle, uint64_t node_id,
-                             uint16_t endpoint_id,
-                             uint32_t cluster_id,
-                             uint32_t attribute_id,
-                             const uint8_t* tlv_buf, int32_t tlv_len,
-                             Dart_Port result_port);
+void matter_write_attribute(void * handle, uint64_t node_id, uint16_t endpoint_id, uint32_t cluster_id, uint32_t attribute_id,
+                            const uint8_t * tlv_buf, int32_t tlv_len, Dart_Port result_port);
 
 // ── Command invocation ─────────────��──────────────────────────��──────────────
 // fields_json: glaze-encoded command fields (bridge decodes to TLV internally)
 // result_port: receives 0x03 MatterCommandResponse or 0x30 MatterError.
-void matter_invoke_command(void* handle, uint64_t node_id,
-                            uint16_t endpoint_id,
-                            uint32_t cluster_id,
-                            uint32_t command_id,
-                            const uint8_t* fields_json, int32_t json_len,
-                            Dart_Port result_port);
+void matter_invoke_command(void * handle, uint64_t node_id, uint16_t endpoint_id, uint32_t cluster_id, uint32_t command_id,
+                           const uint8_t * fields_json, int32_t json_len, Dart_Port result_port);
 
 // ── Subscriptions ────────────────────────────────────────────────��───────────
 // Returns subscription handle. reports_port receives 0x01 MatterAttributeReport
 // continuously, then 0x09 MatterSubscriptionTerminated when the sub ends.
 // min_interval_s / max_interval_s: subscription parameters in seconds.
-void* matter_subscribe_attribute(void* handle, uint64_t node_id,
-                                  uint16_t endpoint_id,
-                                  uint32_t cluster_id,
-                                  uint32_t attribute_id,
-                                  uint16_t min_interval_s,
-                                  uint16_t max_interval_s,
-                                  Dart_Port reports_port);
+void * matter_subscribe_attribute(void * handle, uint64_t node_id, uint16_t endpoint_id, uint32_t cluster_id, uint32_t attribute_id,
+                                  uint16_t min_interval_s, uint16_t max_interval_s, Dart_Port reports_port);
 
-void  matter_subscription_shutdown(void* sub_handle);
+void matter_subscription_shutdown(void * sub_handle);
 
 // ── Event subscriptions ────���─────────────────────────────────────────────────
-void* matter_subscribe_event(void* handle, uint64_t node_id,
-                              uint16_t endpoint_id,
-                              uint32_t cluster_id,
-                              uint32_t event_id,
-                              uint16_t min_interval_s,
-                              uint16_t max_interval_s,
-                              Dart_Port events_port);
+void * matter_subscribe_event(void * handle, uint64_t node_id, uint16_t endpoint_id, uint32_t cluster_id, uint32_t event_id,
+                              uint16_t min_interval_s, uint16_t max_interval_s, Dart_Port events_port);
 
 // ── Groups cluster (cluster 0x0004) — unicast setup ──��──────────────────────
 // These are unicast commands sent to individual nodes to configure group
 // membership. After setup, multicast commands reach all members simultaneously.
-void matter_groups_add_group(void* handle, uint64_t node_id,
-                              uint16_t endpoint_id,
-                              uint16_t group_id, const char* group_name,
-                              Dart_Port result_port);
+void matter_groups_add_group(void * handle, uint64_t node_id, uint16_t endpoint_id, uint16_t group_id, const char * group_name,
+                             Dart_Port result_port);
 
-void matter_groups_remove_group(void* handle, uint64_t node_id,
-                                 uint16_t endpoint_id,
-                                 uint16_t group_id,
-                                 Dart_Port result_port);
+void matter_groups_remove_group(void * handle, uint64_t node_id, uint16_t endpoint_id, uint16_t group_id, Dart_Port result_port);
 
-void matter_groups_view_group(void* handle, uint64_t node_id,
-                               uint16_t endpoint_id,
-                               uint16_t group_id,
-                               Dart_Port result_port);
+void matter_groups_view_group(void * handle, uint64_t node_id, uint16_t endpoint_id, uint16_t group_id, Dart_Port result_port);
 
-void matter_groups_get_membership(void* handle, uint64_t node_id,
-                                   uint16_t endpoint_id,
-                                   Dart_Port result_port);
+void matter_groups_get_membership(void * handle, uint64_t node_id, uint16_t endpoint_id, Dart_Port result_port);
 
 // ── GroupKeyManagement cluster (cluster 0x003F) ──────────────────────────────
 // Write a group key set to a node. key_set_json: glaze-encoded GroupKeySet.
-void matter_group_key_set_write(void* handle, uint64_t node_id,
-                                 uint16_t endpoint_id,
-                                 const uint8_t* key_set_json, int32_t json_len,
-                                 Dart_Port result_port);
+void matter_group_key_set_write(void * handle, uint64_t node_id, uint16_t endpoint_id, const uint8_t * key_set_json,
+                                int32_t json_len, Dart_Port result_port);
 
 // Write the group key map (group_id -> key_set_id binding).
-void matter_group_key_map_write(void* handle, uint64_t node_id,
-                                 uint16_t endpoint_id,
-                                 const uint8_t* map_json, int32_t json_len,
-                                 Dart_Port result_port);
+void matter_group_key_map_write(void * handle, uint64_t node_id, uint16_t endpoint_id, const uint8_t * map_json, int32_t json_len,
+                                Dart_Port result_port);
 
 // ── Multicast group commands ──────────────────────────────���──────────────────
 // Sends a command to all devices in the group via IPv6 multicast.
@@ -164,13 +126,8 @@ void matter_group_key_map_write(void* handle, uint64_t node_id,
 // result_port: receives 0x20 MatterGroupCommandResult (success) or 0x30 error.
 // Note: group commands have no individual-device acknowledgement — multicast
 // is fire-and-forget at the transport layer.
-void matter_group_invoke_command(void* handle,
-                                  uint16_t group_id,
-                                  uint16_t endpoint_id,
-                                  uint32_t cluster_id,
-                                  uint32_t command_id,
-                                  const uint8_t* fields_json, int32_t json_len,
-                                  Dart_Port result_port);
+void matter_group_invoke_command(void * handle, uint16_t group_id, uint16_t endpoint_id, uint32_t cluster_id, uint32_t command_id,
+                                 const uint8_t * fields_json, int32_t json_len, Dart_Port result_port);
 
 #ifdef __cplusplus
 }

@@ -17,22 +17,17 @@
 @TestOn('vm')
 library group_test;
 
-import 'dart:typed_data';
-
 import 'package:matter_dart/matter_dart.dart';
 import 'package:test/test.dart';
 
-import 'mock/mock_matter_bridge.dart';
 import 'mock/mock_controller.dart';
 
 void main() {
-  late TestMatterBridge mock;
   late MatterClient client;
 
   setUp(() async {
     final result = await createTestClient();
     client = result.$1;
-    mock = result.$2;
   });
 
   tearDown(() => client.close());
@@ -40,24 +35,24 @@ void main() {
   group('GroupKeyManagement', () {
     test('writeGroupKey calls bridge with correct parameters', () async {
       await client.writeGroupKey(
-          nodeId: 0x1234,
-          endpoint: 0,
-          keySet: const GroupKeySet(
-            groupKeySetId: 42,
-            securityPolicy: GroupKeySecurityPolicy.trustFirst,
-            epochKey0: '00112233445566778899aabbccddeeff',
-            epochStartTime0: 2220000,
-          ));
+        nodeId: 0x1234,
+        endpoint: 0,
+        keySet: const GroupKeySet(
+          groupKeySetId: 42,
+          securityPolicy: GroupKeySecurityPolicy.trustFirst,
+          epochKey0: '00112233445566778899aabbccddeeff',
+          epochStartTime0: 2220000,
+        ),
+      );
       // No exception means the bridge was called successfully
     });
 
     test('writeGroupKeyMap calls bridge with correct parameters', () async {
       await client.writeGroupKeyMap(
-          nodeId: 0x1234,
-          endpoint: 0,
-          entries: [
-            const GroupKeyMapEntry(groupId: 1, groupKeySetId: 42),
-          ]);
+        nodeId: 0x1234,
+        endpoint: 0,
+        entries: [const GroupKeyMapEntry(groupId: 1, groupKeySetId: 42)],
+      );
     });
 
     test('GroupKeySet with all three epoch keys serializes correctly', () {
@@ -112,7 +107,10 @@ void main() {
     test('group.levelControl.moveToLevel calls bridge', () async {
       final group = client.group(groupId: 0x0001);
       await group.levelControl.moveToLevel(
-          endpoint: 1, level: 128, transitionTime: 10);
+        endpoint: 1,
+        level: 128,
+        transitionTime: 10,
+      );
     });
 
     test('group.invokeCommand with custom fields', () async {
@@ -158,7 +156,7 @@ void main() {
       );
       final wire = entry.toWire();
       expect(wire['Privilege'], equals(3)); // operate = index 2 + 1
-      expect(wire['AuthMode'], equals(3));  // group = index 2 + 1
+      expect(wire['AuthMode'], equals(3)); // group = index 2 + 1
       expect(wire['Subjects'], equals([0x0001]));
       expect(wire['Targets'], isNull);
     });
