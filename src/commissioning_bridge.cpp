@@ -205,7 +205,8 @@ void PostTaggedPayload(Dart_Port port, uint8_t discriminator, const uint8_t * da
 // ── CommissioningBridge ──────────────────────────────────────────────────────
 
 CommissioningBridge::CommissioningBridge(Dart_Port events_port, const std::string & storage_path) :
-    events_port_(events_port), storage_path_(storage_path), cred_issuer_(0)
+    events_port_(events_port), storage_path_(storage_path), cred_issuer_(0),
+    attribute_bridge_(this), group_bridge_(this)
 {
 
     CHIP_ERROR err = InitStack();

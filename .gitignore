@@ -1,9 +1,48 @@
+# Dart tooling
 .dart_tool/
 build/
 coverage/
 pubspec.lock
+
+# Vendored / downloaded SDKs (too large to commit)
 third_party/
+
+# ── Native build artefacts ────────────────────────────────────────────────────
 *.so
 *.dylib
 *.a
 *.o
+
+# ── CMake ─────────────────────────────────────────────────────────────────────
+# CLion preset build directories (src/cmake-build-<presetName>)
+src/cmake-build-*/
+.idea/
+
+# Generic CMake output files that may appear anywhere in the tree
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+CTestTestfile.cmake
+install_manifest.txt
+compile_commands.json
+_deps/
+.cmake/
+
+# Ninja artefacts (used by both CMake presets and the Matter SDK GN build)
+*.ninja
+*.ninja_deps
+*.ninja_log
+
+# ── Matter SDK build outputs ──────────────────────────────────────────────────
+# Stamp file written by hooks/build.dart and CMakeLists.txt after a successful
+# SDK build; lives inside the CMake binary dir or .dart_tool output dir.
+.matter_sdk_built
+
+# SDK GN/Ninja output trees (written inside cmake-build-* dirs — already covered
+# above — but listed explicitly for clarity)
+matter_sdk_out/
+
+# ── Dart FFI helper (optional manual copy) ───────────────────────────────────
+# dart_api_dl.c may be copied into src/ as a fallback when the Dart SDK is not
+# on PATH.  The canonical copy lives in the Dart SDK; do not commit it here.
+src/dart_api_dl.c

@@ -1,0 +1,266 @@
+# .github/workflows/native.yml
+#
+# Native build — Matter SDK (GN + Ninja) and bridge shared library (CMake).
+#
+# Platforms: Linux x64, macOS arm64  (connectedhomeip only supports Linux/macOS)
+#
+# ── Caching strategy — two independent layers ───────────────────────────────
+#
+#  Layer 1  matter-sdk-src-<os>-<ref>
+#           Full shallow clone + recursively initialised submodules +
+#           bootstrapped Python environment (scripts/bootstrap.sh).
+#           Saves ~10 min of git clone + submodule init time.
+#           Invalidated only when MATTER_SDK_REF changes.
+#
+#  Layer 2  matter-sdk-build-<os>-<arch>-<ref>-<CMakeLists-hash>
+#           GN/Ninja controller build output (compiled static .a libs).
+#           Saves 15–45 min of gn gen + ninja time.
+#           Invalidated when the SDK version OR the GN args (encoded in
+#           CMakeLists.txt) change.  A restore-key allows a partial hit
+#           from the same SDK version so only a ninja incremental rebuild
+#           is needed when the GN args change.
+#
+# On a cold cache the first run takes ~60 min; subsequent runs complete
+# in under 5 min (bridge recompilation only).
+#
+# ── dart test hook interaction ───────────────────────────────────────────────
+#
+# The Dart build hook (hooks/build.dart) always runs before `dart test`.
+# Setting MATTER_SKIP_BUILD=1 + MATTER_BUILD_DIR (pointing at the cached SDK
+# output) causes the hook to skip the expensive SDK build and only recompile
+# the thin bridge layer (~30 s with clang++).  The CMake build step below
+# independently validates CMakeLists.txt and produces a distributable artifact.
+
+name: Native Build
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'lib/**'
+      - 'hooks/build.dart'
+      - 'pubspec.yaml'
+      - '.github/workflows/native.yml'
+  workflow_dispatch:
+    inputs:
+      matter_sdk_ref:
+        description: 'Matter SDK git tag / branch / SHA (e.g. v1.4.0.0)'
+        required: false
+        default: 'v1.4.0.0'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# ── Pinned SDK version ────────────────────────────────────────────────────────
+# Bump MATTER_SDK_REF here (or pass via workflow_dispatch) to pick up a new
+# SDK release.  Changing this value invalidates both cache layers.
+env:
+  MATTER_SDK_REF: ${{ inputs.matter_sdk_ref || 'v1.4.0.0' }}
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # ── Linux x86-64 (GitHub-hosted runner) ────────────────────────────
+          - name:     'Linux x64'
+            os:       ubuntu-24.04
+            arch:     x64
+            lib_name: libmatter_bridge.so
+
+          # ── macOS Apple Silicon (GitHub-hosted M1/M2 runner) ───────────────
+          - name:     'macOS arm64'
+            os:       macos-14
+            arch:     arm64
+            lib_name: libmatter_bridge.dylib
+
+    # Keep SDK trees outside the workspace so they are not included in any
+    # accidental workspace uploads but are still reachable by actions/cache.
+    env:
+      MATTER_SDK_DIR:   ${{ github.workspace }}/../connectedhomeip
+      MATTER_BUILD_DIR: ${{ github.workspace }}/../matter-build/${{ matrix.arch }}
+
+    steps:
+      # ── Source checkout ────────────────────────────────────────────────────
+      - uses: actions/checkout@v4
+
+      # ── Dart SDK ───────────────────────────────────────────────────────────
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+
+      - name: Cache pub packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ hashFiles('**/pubspec.yaml') }}
+          restore-keys: pub-${{ runner.os }}-
+
+      - name: dart pub get
+        run: dart pub get
+
+      # ── System build tools ─────────────────────────────────────────────────
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake ninja-build pkg-config git \
+            libssl-dev libdbus-1-dev libglib2.0-dev \
+            libavahi-client-dev libreadline-dev \
+            libcairo2-dev libgirepository1.0-dev \
+            python3 python3-venv python3-pip
+
+      - name: Install macOS build dependencies
+        if: runner.os == 'macOS'
+        run: brew install cmake ninja
+
+      # ══════════════════════════════════════════════════════════════════════
+      # Layer 1 — Matter SDK source + bootstrapped Python environment
+      # ══════════════════════════════════════════════════════════════════════
+
+      - name: Restore Matter SDK source cache
+        id: sdk-src
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.MATTER_SDK_DIR }}
+          # No restore-keys: a partial or mismatched-version source is not usable.
+          key: matter-sdk-src-${{ runner.os }}-${{ env.MATTER_SDK_REF }}
+
+      - name: Clone Matter SDK (shallow)
+        if: steps.sdk-src.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$(dirname "$MATTER_SDK_DIR")"
+          git clone \
+            --depth=1 \
+            --branch "$MATTER_SDK_REF" \
+            https://github.com/project-chip/connectedhomeip \
+            "$MATTER_SDK_DIR"
+
+      - name: Initialise submodules
+        if: steps.sdk-src.outputs.cache-hit != 'true'
+        working-directory: ${{ env.MATTER_SDK_DIR }}
+        run: |
+          git submodule update \
+            --init --recursive --depth=1 \
+            --jobs "$(nproc 2>/dev/null || sysctl -n hw.logicalcpu)"
+
+      - name: Bootstrap Matter SDK environment
+        if: steps.sdk-src.outputs.cache-hit != 'true'
+        working-directory: ${{ env.MATTER_SDK_DIR }}
+        # bootstrap.sh downloads GN, Ninja (into .environment/), and Python deps.
+        # The result is cached in Layer 1 so subsequent runs use activate.sh only.
+        run: bash scripts/bootstrap.sh
+
+      # ══════════════════════════════════════════════════════════════════════
+      # Layer 2 — GN/Ninja SDK build output (compiled static libraries)
+      # ══════════════════════════════════════════════════════════════════════
+
+      - name: Restore Matter SDK build cache
+        id: sdk-build
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.MATTER_BUILD_DIR }}
+          # Full key: OS + arch + SDK version + GN-args fingerprint (CMakeLists.txt).
+          key: matter-sdk-build-${{ runner.os }}-${{ matrix.arch }}-${{ env.MATTER_SDK_REF }}-${{ hashFiles('src/CMakeLists.txt') }}
+          # Partial hit: same OS/arch/SDK version but different GN args →
+          # ninja incremental rebuild is much faster than a clean build.
+          restore-keys: |
+            matter-sdk-build-${{ runner.os }}-${{ matrix.arch }}-${{ env.MATTER_SDK_REF }}-
+
+      - name: Build Matter SDK (gn + ninja)
+        if: steps.sdk-build.outputs.cache-hit != 'true'
+        working-directory: ${{ env.MATTER_SDK_DIR }}
+        # source activate.sh first so that gn and ninja from .environment/ are on PATH.
+        # GN args mirror hooks/build.dart and src/CMakeLists.txt exactly.
+        run: |
+          source scripts/activate.sh
+
+          GN_ARGS="chip_build_controller=true is_debug=false chip_detail_logging=false chip_progress_logging=true enable_rtti=false chip_build_tests=false chip_build_tools=false"
+
+          mkdir -p "$MATTER_BUILD_DIR"
+          gn gen "$MATTER_BUILD_DIR" --args="$GN_ARGS"
+          ninja \
+            -C "$MATTER_BUILD_DIR" \
+            -j "$(nproc 2>/dev/null || sysctl -n hw.logicalcpu)" \
+            src/controller:controller
+
+      # ══════════════════════════════════════════════════════════════════════
+      # Build the bridge shared library with CMake
+      # Validates CMakeLists.txt and produces a standalone distributable .so/.dylib.
+      # MATTER_SKIP_BUILD=ON — SDK already built above (or restored from cache).
+      # ══════════════════════════════════════════════════════════════════════
+
+      - name: Configure CMake
+        run: |
+          cmake \
+            -S src \
+            -B build/native \
+            -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DMATTER_IDE_ONLY=OFF \
+            -DMATTER_SDK_PATH="$MATTER_SDK_DIR" \
+            -DMATTER_BUILD_DIR="$MATTER_BUILD_DIR" \
+            -DMATTER_SKIP_BUILD=ON
+
+      - name: Build bridge library (CMake)
+        run: |
+          cmake --build build/native \
+            --parallel "$(nproc 2>/dev/null || sysctl -n hw.logicalcpu)"
+
+      # ══════════════════════════════════════════════════════════════════════
+      # Run Dart tests
+      # The build hook recompiles the bridge (~30 s) using the cached SDK —
+      # MATTER_SKIP_BUILD=1 bypasses the expensive gn+ninja step.
+      # ══════════════════════════════════════════════════════════════════════
+
+      - name: Run Dart tests
+        env:
+          MATTER_SDK_PATH:  ${{ env.MATTER_SDK_DIR }}
+          MATTER_BUILD_DIR: ${{ env.MATTER_BUILD_DIR }}
+          MATTER_SKIP_BUILD: "1"
+        run: |
+          dart test \
+            --reporter=github \
+            --coverage=coverage
+
+      - name: Format coverage (lcov)
+        # Only collect coverage once (Linux) to avoid double-uploading.
+        if: runner.os == 'Linux'
+        run: |
+          dart run coverage:format_coverage \
+            --packages=.dart_tool/package_config.json \
+            --report-on=lib \
+            --lcov \
+            -o coverage/lcov.info \
+            -i coverage
+
+      - name: Upload coverage to Codecov
+        if: runner.os == 'Linux'
+        uses: codecov/codecov-action@v4
+        with:
+          files: coverage/lcov.info
+          flags: dart
+          fail_ci_if_error: false
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+      # ══════════════════════════════════════════════════════════════════════
+      # Upload the distributable shared library as a workflow artifact
+      # ══════════════════════════════════════════════════════════════════════
+
+      - name: Upload libmatter_bridge
+        uses: actions/upload-artifact@v4
+        with:
+          name: matter_bridge-${{ runner.os }}-${{ matrix.arch }}
+          path: build/native/${{ matrix.lib_name }}
+          if-no-files-found: error
+          retention-days: 30
+

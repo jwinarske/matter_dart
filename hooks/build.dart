@@ -34,6 +34,7 @@
 import 'dart:io';
 import 'package:code_assets/code_assets.dart';
 import 'package:hooks/hooks.dart';
+import 'package:path/path.dart' as path;
 
 void main(List<String> args) async {
   await build(args, (input, output) async {
@@ -73,6 +74,14 @@ void main(List<String> args) async {
     output.dependencies.add(Uri.file('$pkgDir/src/matter_bridge.cpp'));
     output.dependencies.add(Uri.file('$pkgDir/src/matter_bridge.h'));
     output.dependencies.add(Uri.file('$pkgDir/src/matter_types.h'));
+    output.dependencies.add(Uri.file('$pkgDir/src/attribute_bridge.cpp'));
+    output.dependencies.add(Uri.file('$pkgDir/src/attribute_bridge.h'));
+    output.dependencies.add(Uri.file('$pkgDir/src/group_bridge.cpp'));
+    output.dependencies.add(Uri.file('$pkgDir/src/group_bridge.h'));
+    output.dependencies.add(Uri.file('$pkgDir/src/commissioning_bridge.cpp'));
+    output.dependencies.add(Uri.file('$pkgDir/src/commissioning_bridge.h'));
+    output.dependencies.add(Uri.file('$pkgDir/src/tlv_decoder.cpp'));
+    output.dependencies.add(Uri.file('$pkgDir/src/tlv_decoder.h'));
   });
 }
 
@@ -232,11 +241,11 @@ Future<String> _compileBridge(
     '-DCHIP_HAVE_CONFIG_H',
     ...includes,
     '$pkgDir/src/matter_bridge.cpp',
-    '$pkgDir/src/matter_types.h', // header-only, included by bridge
+    '$pkgDir/src/attribute_bridge.cpp',
     '$pkgDir/src/tlv_decoder.cpp',
     '$pkgDir/src/group_bridge.cpp',
     '$pkgDir/src/commissioning_bridge.cpp',
-    '$pkgDir/src/dart_api_dl.c',
+    _findDartApiDlC(pkgDir),
     '-o', libOut,
     ...libs,
     '-lpthread', '-ldl',
@@ -254,6 +263,41 @@ String _archStr(Architecture arch) => switch (arch) {
   Architecture.arm64 => 'linux-arm64',
   _ => 'unknown',
 };
+
+/// Locate dart_api_dl.c, which is required to initialise the Dart DL API.
+///
+/// Search order:
+///   1. DART_API_DL_C env var (explicit override)
+///   2. <dart_sdk>/include/dart_api_dl.c   (standard SDK layout)
+///   3. $pkgDir/src/dart_api_dl.c          (manually copied fallback)
+///
+/// If none of the above exist, a descriptive error is thrown so the developer
+/// knows what to do.
+String _findDartApiDlC(String pkgDir) {
+  // 1. Explicit override
+  final envPath = Platform.environment['DART_API_DL_C'];
+  if (envPath != null && File(envPath).existsSync()) return envPath;
+
+  // 2. Derive from the running dart executable: dart → bin/dart → sdk root
+  final dartExe = Platform.resolvedExecutable;
+  final sdkRoot = path.dirname(path.dirname(dartExe));
+  final sdkCandidate = path.join(sdkRoot, 'include', 'dart_api_dl.c');
+  if (File(sdkCandidate).existsSync()) return sdkCandidate;
+
+  // 3. Manually copied into src/
+  final localCandidate = '$pkgDir/src/dart_api_dl.c';
+  if (File(localCandidate).existsSync()) return localCandidate;
+
+  throw Exception(
+    '[matter_dart hook] dart_api_dl.c not found.\n'
+    'Tried:\n'
+    '  $sdkCandidate\n'
+    '  $localCandidate\n'
+    'Fix options:\n'
+    '  • Copy <dart_sdk>/include/dart_api_dl.c to $pkgDir/src/\n'
+    '  • Set the DART_API_DL_C environment variable to its full path.',
+  );
+}
 
 Future<void> _run(
   String exe,

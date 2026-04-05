@@ -30,9 +30,9 @@ import 'clusters/color_control.dart';
 import 'clusters/door_lock.dart';
 import 'clusters/thermostat.dart';
 import 'clusters/window_covering.dart';
-import 'ffi/codec.dart';
 import 'ffi/types.dart';
 import 'matter_client.dart';
+import 'tlv.dart';
 
 /// A Matter group for multicast command delivery.
 ///
@@ -60,21 +60,23 @@ class MatterGroup {
 
   /// Send a cluster command to all members of this group via multicast.
   /// [endpoint] is the endpoint on each device that hosts the cluster.
+  /// [fields] are TLV-encoded by [TlvEncoder] — pass an empty map for
+  /// no-argument commands.
   /// Returns once the multicast packet is dispatched (not delivered to all).
   Future<void> invokeCommand({
     required int endpoint,
     required int clusterId,
     required int commandId,
-    Map<String, Object> fields = const {},
+    Map<String, Object?> fields = const {},
   }) async {
-    final json = GlazeCodec.encode(fields);
+    final tlv = TlvEncoder.encode(fields);
     _bridge.groupInvokeCommand(
       _clientHandle,
       groupId,
       endpoint,
       clusterId,
       commandId,
-      json,
+      tlv,
       0,
     );
   }

@@ -1,0 +1,52 @@
+# .github/workflows/ci.yml
+#
+# Fast CI — Dart static analysis and formatting check.
+#
+# Does NOT build the native Matter bridge; see native.yml for that.
+# Neither `dart format` nor `dart analyze` triggers the build hook, so this
+# job runs in seconds without any native toolchain.
+
+name: CI
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Dart — analyze & format
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+
+      # Cache the pub package download directory so pub get is fast on repeat runs.
+      - name: Cache pub packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: pub-cache-${{ runner.os }}-${{ hashFiles('**/pubspec.yaml') }}
+          restore-keys: |
+            pub-cache-${{ runner.os }}-
+
+      - name: dart pub get
+        run: dart pub get
+
+      # Fail the job if any file is not formatted correctly.
+      - name: dart format (check)
+        run: dart format --output=none --set-exit-if-changed .
+
+      # Fail the job on any analyzer info, warning, or error.
+      - name: dart analyze
+        run: dart analyze --fatal-infos
+

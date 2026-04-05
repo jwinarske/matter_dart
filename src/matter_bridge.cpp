@@ -22,7 +22,9 @@
 // (CommissioningBridge, etc.) and manages the opaque handle lifetime.
 
 #include "matter_bridge.h"
+#include "attribute_bridge.h"
 #include "commissioning_bridge.h"
+#include "group_bridge.h"
 #include "matter_types.h"
 
 #include <cstdarg>
@@ -97,13 +99,10 @@ void matter_unpair(void * handle, uint64_t node_id, Dart_Port result_port)
 void matter_read_attribute(void * handle, uint64_t node_id, uint16_t endpoint_id, uint32_t cluster_id, uint32_t attribute_id,
                            Dart_Port result_port)
 {
-    // TODO: Implement via ReadClient in PR 5
-    (void) handle;
-    (void) node_id;
-    (void) endpoint_id;
-    (void) cluster_id;
-    (void) attribute_id;
-    (void) result_port;
+    if (handle == nullptr) return;
+    auto * bridge = static_cast<CommissioningBridge *>(handle);
+    bridge->GetAttributeBridge().ReadAttribute(node_id, endpoint_id, cluster_id, attribute_id,
+                                               result_port);
 }
 
 // ── Attribute writes ─────────────────────────────────────────────────────────
@@ -111,15 +110,10 @@ void matter_read_attribute(void * handle, uint64_t node_id, uint16_t endpoint_id
 void matter_write_attribute(void * handle, uint64_t node_id, uint16_t endpoint_id, uint32_t cluster_id, uint32_t attribute_id,
                             const uint8_t * tlv_buf, int32_t tlv_len, Dart_Port result_port)
 {
-    // TODO: Implement via WriteClient in PR 5
-    (void) handle;
-    (void) node_id;
-    (void) endpoint_id;
-    (void) cluster_id;
-    (void) attribute_id;
-    (void) tlv_buf;
-    (void) tlv_len;
-    (void) result_port;
+    if (handle == nullptr) return;
+    auto * bridge = static_cast<CommissioningBridge *>(handle);
+    bridge->GetAttributeBridge().WriteAttribute(node_id, endpoint_id, cluster_id, attribute_id,
+                                                tlv_buf, tlv_len, result_port);
 }
 
 // ── Command invocation ───────────────────────────────────────────────────────
@@ -127,15 +121,11 @@ void matter_write_attribute(void * handle, uint64_t node_id, uint16_t endpoint_i
 void matter_invoke_command(void * handle, uint64_t node_id, uint16_t endpoint_id, uint32_t cluster_id, uint32_t command_id,
                            const uint8_t * fields_json, int32_t json_len, Dart_Port result_port)
 {
-    // TODO: Implement via CommandSender in PR 5
-    (void) handle;
-    (void) node_id;
-    (void) endpoint_id;
-    (void) cluster_id;
-    (void) command_id;
-    (void) fields_json;
-    (void) json_len;
-    (void) result_port;
+    if (handle == nullptr) return;
+    auto * bridge = static_cast<CommissioningBridge *>(handle);
+    // fields_json bytes are interpreted as TLV-encoded command fields.
+    bridge->GetAttributeBridge().InvokeCommand(node_id, endpoint_id, cluster_id, command_id,
+                                               fields_json, json_len, result_port);
 }
 
 // ── Subscriptions ────────────────────────────────────────────────────────────
@@ -143,22 +133,16 @@ void matter_invoke_command(void * handle, uint64_t node_id, uint16_t endpoint_id
 void * matter_subscribe_attribute(void * handle, uint64_t node_id, uint16_t endpoint_id, uint32_t cluster_id, uint32_t attribute_id,
                                   uint16_t min_interval_s, uint16_t max_interval_s, Dart_Port reports_port)
 {
-    // TODO: Implement via ReadClient subscription in PR 5
-    (void) handle;
-    (void) node_id;
-    (void) endpoint_id;
-    (void) cluster_id;
-    (void) attribute_id;
-    (void) min_interval_s;
-    (void) max_interval_s;
-    (void) reports_port;
-    return nullptr;
+    if (handle == nullptr) return nullptr;
+    auto * bridge = static_cast<CommissioningBridge *>(handle);
+    return bridge->GetAttributeBridge().SubscribeAttribute(node_id, endpoint_id, cluster_id,
+                                                           attribute_id, min_interval_s,
+                                                           max_interval_s, reports_port);
 }
 
 void matter_subscription_shutdown(void * sub_handle)
 {
-    // TODO: Implement in PR 5
-    (void) sub_handle;
+    AttributeBridge::ShutdownSubscription(sub_handle);
 }
 
 // ── Event subscriptions ──────────────────────────────────────────────────────
@@ -166,16 +150,11 @@ void matter_subscription_shutdown(void * sub_handle)
 void * matter_subscribe_event(void * handle, uint64_t node_id, uint16_t endpoint_id, uint32_t cluster_id, uint32_t event_id,
                               uint16_t min_interval_s, uint16_t max_interval_s, Dart_Port events_port)
 {
-    // TODO: Implement in PR 5
-    (void) handle;
-    (void) node_id;
-    (void) endpoint_id;
-    (void) cluster_id;
-    (void) event_id;
-    (void) min_interval_s;
-    (void) max_interval_s;
-    (void) events_port;
-    return nullptr;
+    if (handle == nullptr) return nullptr;
+    auto * bridge = static_cast<CommissioningBridge *>(handle);
+    return bridge->GetAttributeBridge().SubscribeEvent(node_id, endpoint_id, cluster_id,
+                                                       event_id, min_interval_s,
+                                                       max_interval_s, events_port);
 }
 
 // ── Groups cluster ───────────────────────────────────────────────────────────
@@ -183,42 +162,32 @@ void * matter_subscribe_event(void * handle, uint64_t node_id, uint16_t endpoint
 void matter_groups_add_group(void * handle, uint64_t node_id, uint16_t endpoint_id, uint16_t group_id, const char * group_name,
                              Dart_Port result_port)
 {
-    // TODO: Implement in PR 6
-    (void) handle;
-    (void) node_id;
-    (void) endpoint_id;
-    (void) group_id;
-    (void) group_name;
-    (void) result_port;
+    if (handle == nullptr) return;
+    auto * bridge = static_cast<CommissioningBridge *>(handle);
+    bridge->GetGroupBridge().AddGroup(node_id, endpoint_id, group_id,
+                                      group_name ? std::string(group_name) : std::string(),
+                                      result_port);
 }
 
 void matter_groups_remove_group(void * handle, uint64_t node_id, uint16_t endpoint_id, uint16_t group_id, Dart_Port result_port)
 {
-    // TODO: Implement in PR 6
-    (void) handle;
-    (void) node_id;
-    (void) endpoint_id;
-    (void) group_id;
-    (void) result_port;
+    if (handle == nullptr) return;
+    auto * bridge = static_cast<CommissioningBridge *>(handle);
+    bridge->GetGroupBridge().RemoveGroup(node_id, endpoint_id, group_id, result_port);
 }
 
 void matter_groups_view_group(void * handle, uint64_t node_id, uint16_t endpoint_id, uint16_t group_id, Dart_Port result_port)
 {
-    // TODO: Implement in PR 6
-    (void) handle;
-    (void) node_id;
-    (void) endpoint_id;
-    (void) group_id;
-    (void) result_port;
+    if (handle == nullptr) return;
+    auto * bridge = static_cast<CommissioningBridge *>(handle);
+    bridge->GetGroupBridge().ViewGroup(node_id, endpoint_id, group_id, result_port);
 }
 
 void matter_groups_get_membership(void * handle, uint64_t node_id, uint16_t endpoint_id, Dart_Port result_port)
 {
-    // TODO: Implement in PR 6
-    (void) handle;
-    (void) node_id;
-    (void) endpoint_id;
-    (void) result_port;
+    if (handle == nullptr) return;
+    auto * bridge = static_cast<CommissioningBridge *>(handle);
+    bridge->GetGroupBridge().GetMembership(node_id, endpoint_id, result_port);
 }
 
 // ── GroupKeyManagement cluster ───────────────────────────────────────────────
@@ -226,25 +195,18 @@ void matter_groups_get_membership(void * handle, uint64_t node_id, uint16_t endp
 void matter_group_key_set_write(void * handle, uint64_t node_id, uint16_t endpoint_id, const uint8_t * key_set_json,
                                 int32_t json_len, Dart_Port result_port)
 {
-    // TODO: Implement in PR 6
-    (void) handle;
-    (void) node_id;
-    (void) endpoint_id;
-    (void) key_set_json;
-    (void) json_len;
-    (void) result_port;
+    if (handle == nullptr) return;
+    auto * bridge = static_cast<CommissioningBridge *>(handle);
+    bridge->GetGroupBridge().KeySetWrite(node_id, endpoint_id, key_set_json, json_len,
+                                         result_port);
 }
 
 void matter_group_key_map_write(void * handle, uint64_t node_id, uint16_t endpoint_id, const uint8_t * map_json, int32_t json_len,
                                 Dart_Port result_port)
 {
-    // TODO: Implement in PR 6
-    (void) handle;
-    (void) node_id;
-    (void) endpoint_id;
-    (void) map_json;
-    (void) json_len;
-    (void) result_port;
+    if (handle == nullptr) return;
+    auto * bridge = static_cast<CommissioningBridge *>(handle);
+    bridge->GetGroupBridge().KeyMapWrite(node_id, endpoint_id, map_json, json_len, result_port);
 }
 
 // ── Multicast group commands ─────────────────────────────────────────────────
@@ -252,13 +214,8 @@ void matter_group_key_map_write(void * handle, uint64_t node_id, uint16_t endpoi
 void matter_group_invoke_command(void * handle, uint16_t group_id, uint16_t endpoint_id, uint32_t cluster_id, uint32_t command_id,
                                  const uint8_t * fields_json, int32_t json_len, Dart_Port result_port)
 {
-    // TODO: Implement in PR 6
-    (void) handle;
-    (void) group_id;
-    (void) endpoint_id;
-    (void) cluster_id;
-    (void) command_id;
-    (void) fields_json;
-    (void) json_len;
-    (void) result_port;
+    if (handle == nullptr) return;
+    auto * bridge = static_cast<CommissioningBridge *>(handle);
+    bridge->GetGroupBridge().InvokeGroupCommand(group_id, endpoint_id, cluster_id, command_id,
+                                                fields_json, json_len, result_port);
 }

@@ -22,6 +22,7 @@ import 'dart:typed_data';
 import '../commissioning.dart';
 import '../exceptions.dart';
 import '../matter_attribute.dart';
+import '../tlv.dart';
 
 /// Decodes discriminator-tagged glaze payloads from the C++ bridge.
 class GlazeCodec {
@@ -100,7 +101,9 @@ class GlazeCodec {
   }
 
   static AttributeReport _decodeAttributeReport(Uint8List payload) {
-    // Minimal decode — full TLV decoding added in PR 5
+    // Wire format (from TlvDecoder::DecodeToPayload):
+    //   [node_id:8][endpoint_id:2][cluster_id:4][attribute_id:4]
+    //   [data_version:4][tlv_data:N]
     if (payload.length < 22) {
       return const AttributeReport(
         nodeId: 0,
@@ -117,13 +120,20 @@ class GlazeCodec {
     final clusterId = bd.getUint32(10, Endian.little);
     final attributeId = bd.getUint32(14, Endian.little);
     final dataVersion = bd.getUint32(18, Endian.little);
-    // TLV value follows at offset 22 — decoded in PR 5
+
+    // Decode the TLV value that follows the 22-byte header.
+    Object? value;
+    if (payload.length > 22) {
+      final tlvBytes = Uint8List.sublistView(payload, 22);
+      value = TlvDecoder.decode(tlvBytes);
+    }
+
     return AttributeReport(
       nodeId: nodeId,
       endpointId: endpointId,
       clusterId: clusterId,
       attributeId: attributeId,
-      value: null,
+      value: value,
       dataVersion: dataVersion,
     );
   }

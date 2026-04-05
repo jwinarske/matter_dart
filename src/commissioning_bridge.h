@@ -23,12 +23,16 @@
 
 #pragma once
 
+#include "attribute_bridge.h"
+#include "group_bridge.h"
 #include "matter_types.h"
 #include <dart_api_dl.h>
 
 #include <cstdint>
 #include <memory>
 #include <string>
+
+#ifndef MATTER_IDE_ONLY
 
 #include <controller/CHIPDeviceController.h>
 #include <controller/CHIPDeviceControllerFactory.h>
@@ -65,6 +69,10 @@ public:
 
     bool IsInitialized() const { return initialized_; }
 
+    // ── Sub-bridge accessors ─────────────────────────────────────────────────
+    AttributeBridge & GetAttributeBridge() { return attribute_bridge_; }
+    GroupBridge & GetGroupBridge() { return group_bridge_; }
+
     // ── DevicePairingDelegate overrides ─────────────────────────────────────
 
     void OnStatusUpdate(chip::Controller::DevicePairingDelegate::Status status) override;
@@ -92,6 +100,11 @@ private:
     chip::Credentials::GroupDataProviderImpl group_data_provider_;
     chip::Crypto::RawKeySessionKeystore session_keystore_;
 
+    // Sub-bridges — order matters: attribute_bridge_ and group_bridge_ must be
+    // initialised after commissioner_ (which is default-constructed first).
+    AttributeBridge attribute_bridge_;
+    GroupBridge group_bridge_;
+
     // Stack initialization
     CHIP_ERROR InitStack();
     CHIP_ERROR InitCommissioner();
@@ -103,3 +116,45 @@ public:
     static void PostNodeRemoved(Dart_Port port, const MatterNodeInfo & info);
     static void PostCommissionStage(Dart_Port port, const MatterCommissionStage & stage);
 };
+
+#else // MATTER_IDE_ONLY
+
+/// Stub class for IDE-only / Windows builds where the Matter SDK is absent.
+/// Provides the same public interface as the real CommissioningBridge so that
+/// all other translation units compile for code-completion and syntax analysis.
+class CommissioningBridge
+{
+public:
+    CommissioningBridge(Dart_Port events_port, const std::string & storage_path);
+    ~CommissioningBridge();
+
+    void Commission(uint64_t node_id, const std::string & setup_payload, Dart_Port result_port);
+    void Unpair(uint64_t node_id, Dart_Port result_port);
+
+    bool IsInitialized() const { return false; }
+
+    AttributeBridge & GetAttributeBridge() { return attribute_bridge_; }
+    GroupBridge & GetGroupBridge() { return group_bridge_; }
+
+    // Public for access by ScheduleWork callbacks
+    Dart_Port events_port_;
+    Dart_Port commission_result_port_ = 0;
+    Dart_Port unpair_result_port_     = 0;
+    uint64_t commissioning_node_id_   = 0;
+
+private:
+    std::string storage_path_;
+    bool initialized_ = false;
+
+    AttributeBridge attribute_bridge_;
+    GroupBridge group_bridge_;
+
+public:
+    static void PostError(Dart_Port port, const MatterError & error);
+    static void PostNodeAdded(Dart_Port port, const MatterNodeInfo & info);
+    static void PostNodeRemoved(Dart_Port port, const MatterNodeInfo & info);
+    static void PostCommissionStage(Dart_Port port, const MatterCommissionStage & stage);
+};
+
+#endif // MATTER_IDE_ONLY
+
