@@ -1,0 +1,129 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 20, "patch": 0 },
+
+  "configurePresets": [
+
+    // ── Windows / IDE-only (default when opened in CLion on Windows) ──────────
+    {
+      "name":        "windows-ide",
+      "displayName": "Windows — IDE analysis only",
+      "description": "CLion code-completion/syntax analysis on Windows. No linking. The Matter SDK requires Linux or macOS.",
+      "generator":   "Ninja",
+      "binaryDir":   "${sourceDir}/cmake-build-${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "MATTER_IDE_ONLY":  "ON"
+      }
+    },
+
+    // ── Windows / IDE-only with Dart SDK for dart_api_dl.h ───────────────────
+    {
+      "name":        "windows-ide-dart",
+      "displayName": "Windows — IDE analysis + Dart headers",
+      "description": "Like windows-ide but also points at the local Flutter/Dart SDK so dart_api_dl.h is available in the IDE.",
+      "inherits":    "windows-ide",
+      "cacheVariables": {
+        "DART_SDK_PATH": "$env{USERPROFILE}/flutter/bin/cache/dart-sdk"
+      }
+    },
+
+    // ── Linux x64 — full build ────────────────────────────────────────────────
+    {
+      "name":        "linux-x64",
+      "displayName": "Linux x64 — full build",
+      "description": "Builds libmatter_bridge.so for Linux x86-64. Set MATTER_SDK_PATH via CMake settings or environment.",
+      "generator":   "Ninja",
+      "binaryDir":   "${sourceDir}/cmake-build-${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "MATTER_IDE_ONLY":  "OFF",
+        "MATTER_ARCH":      "x64"
+      },
+      "condition": {
+        "type":  "equals",
+        "lhs":   "${hostSystemName}",
+        "rhs":   "Linux"
+      }
+    },
+
+    // ── Linux x64 — Debug build ────────────────────────────────────────────────
+    {
+      "name":        "linux-x64-debug",
+      "displayName": "Linux x64 — Debug build",
+      "inherits":    "linux-x64",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+
+    // ── Linux arm64 ───────────────────────────────────────────────────────────
+    {
+      "name":        "linux-arm64",
+      "displayName": "Linux arm64 — full build",
+      "description": "Cross-compiles libmatter_bridge.so for Linux aarch64.",
+      "inherits":    "linux-x64",
+      "cacheVariables": {
+        "MATTER_ARCH": "arm64"
+      }
+    },
+
+    // ── macOS ─────────────────────────────────────────────────────────────────
+    {
+      "name":        "macos",
+      "displayName": "macOS — full build",
+      "description": "Builds libmatter_bridge.dylib for macOS (arm64 or x86-64). Set MATTER_SDK_PATH.",
+      "generator":   "Ninja",
+      "binaryDir":   "${sourceDir}/cmake-build-${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "MATTER_IDE_ONLY":  "OFF"
+      },
+      "condition": {
+        "type":  "equals",
+        "lhs":   "${hostSystemName}",
+        "rhs":   "Darwin"
+      }
+    },
+
+    // ── Linux — skip SDK build (pre-built SDK) ────────────────────────────────
+    {
+      "name":        "linux-x64-prebuilt",
+      "displayName": "Linux x64 — pre-built SDK",
+      "description": "Like linux-x64 but skips the gn/ninja SDK build. Set MATTER_BUILD_DIR to point at the pre-built output.",
+      "inherits":    "linux-x64",
+      "cacheVariables": {
+        "MATTER_SKIP_BUILD": "ON"
+      }
+    }
+  ],
+
+  "buildPresets": [
+    {
+      "name":            "windows-ide",
+      "configurePreset": "windows-ide",
+      "displayName":     "Windows IDE — build (no-op)"
+    },
+    {
+      "name":            "linux-x64",
+      "configurePreset": "linux-x64",
+      "displayName":     "Linux x64 Release"
+    },
+    {
+      "name":            "linux-x64-debug",
+      "configurePreset": "linux-x64-debug",
+      "displayName":     "Linux x64 Debug"
+    },
+    {
+      "name":            "linux-arm64",
+      "configurePreset": "linux-arm64",
+      "displayName":     "Linux arm64 Release"
+    },
+    {
+      "name":            "macos",
+      "configurePreset": "macos",
+      "displayName":     "macOS Release"
+    }
+  ]
+}
+

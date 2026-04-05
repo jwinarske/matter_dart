@@ -16,25 +16,72 @@
 
 // matter_endpoint.dart — Endpoint accessor on a commissioned node.
 
+import 'dart:async';
+import 'dart:ffi';
+import 'dart:isolate';
+import 'dart:typed_data';
+
+import 'exceptions.dart';
+import 'ffi/codec.dart';
+import 'ffi/types.dart';
 import 'matter_attribute.dart';
+import 'matter_client.dart';
 
 /// A specific endpoint on a Matter node.
 ///
-/// Provides access to typed cluster accessors and raw attribute operations.
+/// Provides raw attribute read access. For typed cluster operations use the
+/// cluster accessor classes (e.g. [OnOffCluster], [LevelControlCluster]).
 class MatterEndpoint {
-  // ignore: unused_field
   final Object _clientHandle;
   final int nodeId;
   final int endpointId;
+  final MatterBridgeAbi? _bridge;
 
-  MatterEndpoint(this._clientHandle, this.nodeId, this.endpointId);
+  MatterEndpoint(this._clientHandle, this.nodeId, this.endpointId,
+      [this._bridge]);
 
-  /// Read any attribute as an [AttributeReport].
+  /// Read a single attribute on this endpoint.
   Future<AttributeReport> readAttribute({
     required int clusterId,
     required int attributeId,
   }) async {
-    // Delegates to MatterNode — implemented in PR 5
-    throw UnimplementedError('readAttribute not yet implemented');
+    if (_bridge == null) {
+      throw StateError('readAttribute requires a bridge connection');
+    }
+    final port = ReceivePort('matter.ep_read_attr');
+    final done = Completer<AttributeReport>();
+
+    port.listen((dynamic msg) {
+      if (msg is! Uint8List) return;
+      switch (msg[0]) {
+        case WireDiscriminator.attributeReport:
+          final report = GlazeCodec.decode<AttributeReport>(msg, 1);
+          if (!done.isCompleted) done.complete(report);
+          port.close();
+        case WireDiscriminator.sentinel:
+          if (!done.isCompleted) {
+            done.completeError(
+              const MatterOperationException('Attribute not found'),
+            );
+          }
+          port.close();
+        case WireDiscriminator.error:
+          final err = GlazeCodec.decode<MatterErrorPayload>(msg, 1);
+          if (!done.isCompleted) {
+            done.completeError(MatterOperationException(err.message));
+          }
+          port.close();
+      }
+    });
+
+    _bridge!.readAttribute(
+      _clientHandle,
+      nodeId,
+      endpointId,
+      clusterId,
+      attributeId,
+      port.sendPort.nativePort,
+    );
+    return done.future;
   }
 }
